@@ -1,6 +1,6 @@
 import sys, os
 sh=open('shell.html').read()
-for tag,f in [('/*JSZIP*/','jszip.js'),('/*PACKS*/','packs.js'),('/*REPORT*/','report.js'),('/*SUPABASE*/','supabase.js'),('/*CLOUD*/','cloud.js'),('/*APP*/','app.js')]:
+for tag,f in [('/*JSZIP*/','jszip.js'),('/*PACKS*/','packs.js'),('/*REPORT*/','report.js'),('/*JSPDF*/','jspdf.js'),('/*SUPABASE*/','supabase.js'),('/*CLOUD*/','cloud.js'),('/*APP*/','app.js')]:
     src=open(f).read()
     if f=='cloud.js' and os.path.exists('cloud-config.json'):
         import json; c=json.load(open('cloud-config.json')); src=src.replace("const CLOUD_CONFIG = { url: '', anonKey: '' };", 'const CLOUD_CONFIG = '+json.dumps(c)+';',1)

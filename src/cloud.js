@@ -110,7 +110,7 @@ const Cloud = (() => {
     for (const k in meta.known) if (!cur[k] && meta.known[k] !== DELETED && !meta.changedAt[k]) meta.changedAt[k] = now;
     if (company && meta.profileHash && hash(companyProfileLocal()) !== meta.profileHash && !meta.profileChangedAt) meta.profileChangedAt = now;
   }
-  const companyProfileLocal = () => ({ address: settings.company.address || '', phone: settings.company.phone || '' });
+  const companyProfileLocal = () => ({ address: settings.company.address || '', phone: settings.company.phone || '', logo: settings.company.logo || null, reportColor: settings.company.reportColor || '' });
 
   // Called by the app after every local save.
   function changed() {
@@ -150,10 +150,12 @@ const Cloud = (() => {
       const fresh = (await api.myCompanies(user.userId)).find(c => c.id === company.id);
       if (!fresh) throw new Error('You are no longer a member of ' + company.name + '.');
       company = { ...company, ...fresh };
-      const remoteProfileHash = hash({ address: fresh.profile.address || '', phone: fresh.profile.phone || '' });
+      const rp = { address: fresh.profile.address || '', phone: fresh.profile.phone || '', logo: fresh.profile.logo || null, reportColor: fresh.profile.reportColor || '' };
+      const remoteProfileHash = hash(rp);
       if (meta.profileChangedAt) profileDirty = true;
       else if (remoteProfileHash !== hash(companyProfileLocal()) || settings.company.name !== fresh.name) {
-        settings.company = { ...settings.company, name: fresh.name, address: fresh.profile.address || '', phone: fresh.profile.phone || '' };
+        settings.company = { ...settings.company, name: fresh.name, ...rp };
+        if (!rp.logo) delete settings.company.logo;
         applied = true;
       }
       meta.profileHash = remoteProfileHash;

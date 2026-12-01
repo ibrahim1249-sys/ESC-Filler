@@ -154,11 +154,20 @@ select{appearance:auto}
     <label class="field"><span class="lbl">Company name</span><input type="text" id="sCo"></label>
     <label class="field"><span class="lbl">Address</span><input type="text" id="sCoAddr"></label>
     <label class="field"><span class="lbl">Phone</span><input type="tel" id="sCoPhone"></label>
+    <div class="field"><span class="lbl">Logo on reports (optional)</span>
+      <div class="row" style="align-items:center;gap:10px;margin-top:6px">
+        <img id="sLogoImg" alt="" hidden style="max-height:48px;max-width:160px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px">
+        <button class="btn ghost inline" id="sLogoAdd" type="button" style="white-space:nowrap">Add logo</button>
+        <button class="btn danger inline" id="sLogoDel" type="button" hidden>Remove</button>
+      </div>
+      <input type="file" id="sLogoInput" accept="image/png,image/jpeg" hidden>
+    </div>
+    <div class="field"><span class="lbl">Report colour</span><div class="chips" id="sColor"></div><span class="hint">Used for the headings in your Word reports and Excel log.</span></div>
     <h3>Sending</h3>
     <label class="field"><span class="lbl">Send reports to</span><input type="email" id="sTo" inputmode="email" placeholder="name@company.com"><span class="hint">Separate more than one address with a comma.</span></label>
     <label class="field"><span class="lbl">CC (optional)</span><input type="email" id="sCc" inputmode="email" placeholder="e.g. your manager"></label>
     <label class="field"><span class="lbl">Email service link (optional)</span><input type="url" id="sScript" placeholder="https://script.google.com/macros/s/…/exec"><span class="hint">Your Google Apps Script link. Without it, the phone's share menu is used.</span></label>
-    <label class="check" style="margin-top:10px"><input type="checkbox" id="sPdf"><span class="name">Also send PDF copies (needs email script v2)</span></label>
+    <div class="field"><span class="lbl">Report format</span><div class="chips" id="sFormat"></div><span class="hint">PDF is best for sending to clients and the municipality. Word lets you edit before sending.</span></div>
     <label class="check"><input type="checkbox" id="sDrive"><span class="name">File reports in Google Drive by site (needs email script v2)</span></label>
     <p class="hint"><a href="email-script-v2.gs" target="_blank" rel="noopener">Email script v2</a> with setup steps at the top. Works with the current link once you redeploy it.</p>
     <div class="sec-head"><h3>Sites</h3><span class="small muted" id="siteCount"></span></div>
@@ -467,6 +476,7 @@ select{appearance:auto}
 <script>/*JSZIP*/</script>
 <script>/*PACKS*/</script>
 <script>/*REPORT*/</script>
+<script>/*JSPDF*/</script>
 <script>/*SUPABASE*/</script>
 <script>/*CLOUD*/</script>
 <script>/*APP*/</script>

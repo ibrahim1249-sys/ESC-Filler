@@ -181,18 +181,20 @@ function openSetup(from) {
   $('sName').value = settings.inspector.name || ''; $('sTitle').value = settings.inspector.title || ''; $('sCred').value = settings.inspector.credentials || '';
   $('sCo').value = settings.company.name || ''; $('sCoAddr').value = settings.company.address || ''; $('sCoPhone').value = settings.company.phone || '';
   $('sTo').value = settings.to || ''; $('sScript').value = settings.scriptUrl || '';
-  $('sCc').value = settings.cc || ''; $('sPdf').checked = !!settings.pdfCopies; $('sDrive').checked = !!settings.driveFiling;
+  $('sCc').value = settings.cc || ''; $('sDrive').checked = !!settings.driveFiling;
+  if (!settings.reportFormat) settings.reportFormat = settings.pdfCopies ? 'both' : 'both';
+  renderFormat();
   $('welcome').hidden = !!settings.inspector.name; $('appVersion').textContent = 'v' + APP_VERSION;
   renderCloudCard();
   const lockCo = typeof Cloud !== 'undefined' && Cloud.company && !Cloud.isAdmin;
   ['sCo', 'sCoAddr', 'sCoPhone'].forEach(id => { $(id).disabled = !!lockCo; });
-  renderSetupSites(); $('setupErr').hidden = true; show('setup');
+  renderBrand(); renderSetupSites(); $('setupErr').hidden = true; show('setup');
 }
 function collectSetup() {
   settings.inspector = { name: $('sName').value.trim(), title: $('sTitle').value.trim(), credentials: $('sCred').value.trim() };
-  settings.company = { name: $('sCo').value.trim(), address: $('sCoAddr').value.trim(), phone: $('sCoPhone').value.trim() };
+  settings.company = { ...settings.company, name: $('sCo').value.trim(), address: $('sCoAddr').value.trim(), phone: $('sCoPhone').value.trim() };
   settings.to = $('sTo').value.trim(); settings.scriptUrl = $('sScript').value.trim();
-  settings.cc = $('sCc').value.trim(); settings.pdfCopies = $('sPdf').checked; settings.driveFiling = $('sDrive').checked;
+  settings.cc = $('sCc').value.trim(); settings.driveFiling = $('sDrive').checked;
 }
 function renderSetupSites() {
   const box = $('setupSites'); box.innerHTML = '';
@@ -763,7 +765,7 @@ async function reportFor(s) {
       note: f.note || '', afterPhoto: f.photoId ? await photoForReport(f.photoId) : null });
   }
   return {
-    company: settings.company, inspector: { ...settings.inspector, company: settings.company.name },
+    company: companyForReport(), inspector: { ...settings.inspector, company: settings.company.name },
     site: { ...s, municipalityName: s.town },
     visit: { ...v, date: trip.date },
     previous, items
@@ -844,15 +846,23 @@ async function prepare() {
     const ids = [...selected].sort((a, b) => siteById(a).jobNo.localeCompare(siteById(b).jobNo));
     for (const id of ids) {
       const s = siteById(id);
-      const bytes = await R.buildReport(JSZip, await reportFor(s));
-      if (token !== buildToken) return;
-      files.push({ name: `${s.jobNo}_ESC_Inspection_${trip.date}.docx`, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes });
+      const rep = await reportFor(s), fmt = settings.reportFormat || 'both', base = `${s.jobNo}_ESC_Inspection_${trip.date}`;
+      if (fmt !== 'docx') {
+        const pdf = R.buildPdf(window.jspdf.jsPDF, rep);
+        if (token !== buildToken) return;
+        files.push({ name: base + '.pdf', mime: 'application/pdf', bytes: pdf });
+      }
+      if (fmt !== 'pdf') {
+        const bytes = await R.buildReport(JSZip, rep);
+        if (token !== buildToken) return;
+        files.push({ name: base + '.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes });
+      }
     }
     const xlsx = await R.buildXlsx(JSZip, [
       { name: 'Deficiency log', rows: logRows(true), widths: [16, 30, 12, 12, 22, 24, 18, 18, 50, 40, 20, 12, 14, 14, 10, 9, 30] },
       { name: 'Inspections', rows: inspectionRows(true), widths: [36, 14, 16] },
       ...(waterRows(true).length > 1 ? [{ name: 'Water quality', rows: waterRows(true), widths: [36, 12, 10, 24, 12, 8, 10, 40, 30] }] : [])
-    ]);
+    ], settings.company.reportColor);
     if (token !== buildToken) return;
     files.push({ name: `ESC_Deficiency_Log_${trip.date}.xlsx`, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: xlsx });
     built = { files, total: files.reduce((n, f) => n + f.bytes.length, 0) };
@@ -877,7 +887,9 @@ function mailText() {
     const v = trip.visits[s.id]; const d = v.items.filter(i => i.condition !== 'ok').length;
     return `- ${siteLabel(s)}: ${v.closing || 'summary not set'} (${v.items.length} control${v.items.length === 1 ? '' : 's'}, ${d} deficienc${d === 1 ? 'y' : 'ies'})`;
   });
-  return { subject: `ESC Inspection Reports ${date}`, body: `ESC inspection reports for ${date}.\nInspector: ${settings.inspector.name}\n\n${lines.join('\n')}\n\nAttached: ${built.files.length - 1} Word report${built.files.length === 2 ? '' : 's'} and the deficiency log.` };
+  const n = selected.size, fmt = settings.reportFormat || 'both', kind = fmt === 'pdf' ? 'PDF' : fmt === 'docx' ? 'Word' : 'PDF and Word';
+  const sig = [settings.inspector.name + ([settings.inspector.title, settings.inspector.credentials].filter(Boolean).length ? ', ' + [settings.inspector.title, settings.inspector.credentials].filter(Boolean).join(', ') : ''), settings.company.name, settings.company.phone].filter(Boolean).join('\n');
+  return { subject: `ESC inspection report${n > 1 ? 's' : ''}: ${date}`, body: `Hello,\n\nPlease find attached the erosion and sediment control inspection report${n > 1 ? 's' : ''} for ${date}.\n\n${lines.join('\n')}\n\nAttached: ${n} inspection report${n > 1 ? 's' : ''} (${kind}) and the deficiency log (Excel).\n\nRegards,\n${sig}` };
 }
 function readTo() {
   const to = $('fTo').value.trim();
@@ -903,7 +915,7 @@ $('sendEmail').onclick = async () => {
     try {
       const siteFolders = {}; built.files.forEach(f => { const s = settings.sites.find(x => f.name.startsWith(x.jobNo + '_')); if (s) siteFolders[f.name] = siteLabel(s); });
       const payload = { to, cc: settings.cc || '', subject, body, files: built.files.map(f => ({ name: f.name, mime: f.mime, b64: bytesToB64(f.bytes) })),
-        options: { pdf: !!settings.pdfCopies, drive: !!settings.driveFiling, siteFolders } };
+        options: { pdf: false, drive: !!settings.driveFiling, siteFolders } };
       const r = await fetch(url, { method: 'POST', body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error || 'The email service did not confirm.');
@@ -955,6 +967,42 @@ $('closeTrip').onclick = async () => {
 };
 
 /* ---------- boot ---------- */
+
+
+
+const FORMATS = [{ id: 'pdf', label: 'PDF' }, { id: 'docx', label: 'Word' }, { id: 'both', label: 'PDF and Word' }];
+function renderFormat() { chipRow($('sFormat'), FORMATS, x => (settings.reportFormat || 'both') === x, x => { settings.reportFormat = x; renderFormat(); }); }
+
+/* ---------- company logo and report colour ---------- */
+const REPORT_COLORS = [{ id: '', label: 'App green' }, { id: '16706A', label: 'Teal' }, { id: '1F3550', label: 'Navy' }, { id: '2C5D8A', label: 'Blue' }, { id: '2E2B28', label: 'Charcoal' }, { id: 'A32020', label: 'Red' }, { id: 'B35C00', label: 'Orange' }];
+function renderBrand() {
+  const co = settings.company, lock = typeof Cloud !== 'undefined' && Cloud.company && !Cloud.isAdmin;
+  $('sLogoImg').hidden = !co.logo; if (co.logo) $('sLogoImg').src = `data:image/${co.logo.ext === 'png' ? 'png' : 'jpeg'};base64,${co.logo.b64}`;
+  $('sLogoDel').hidden = !co.logo || lock; $('sLogoAdd').hidden = !!lock; $('sLogoAdd').textContent = co.logo ? 'Change logo' : 'Add logo';
+  chipRow($('sColor'), REPORT_COLORS.map(c => ({ id: c.id, label: c.label })), x => (co.reportColor || '') === x, x => { if (lock) return; collectSetup(); settings.company.reportColor = x; renderBrand(); });
+  [...$('sColor').children].forEach((b, i) => { const c = REPORT_COLORS[i].id || '4F8A12'; b.style.borderLeft = `14px solid #${c}`; if (b.getAttribute('aria-pressed') === 'true') { b.style.background = '#' + c; b.style.borderColor = '#' + c; } b.disabled = !!lock; });
+}
+$('sLogoAdd').onclick = () => $('sLogoInput').click();
+$('sLogoDel').onclick = () => { collectSetup(); delete settings.company.logo; renderBrand(); };
+$('sLogoInput').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const img = await loadImgEl(f); const max = 600, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const ctx = c.getContext('2d'); const png = f.type === 'image/png';
+    if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9);
+    collectSetup(); settings.company.logo = { b64: url.split(',')[1], w: c.width, h: c.height, ext: png ? 'png' : 'jpg' };
+    renderBrand(); toast('Logo added. Tap Save to keep it.');
+  } catch (err) { toast('Could not read that image.'); }
+};
+function companyForReport() {
+  const co = { ...settings.company };
+  if (co.logo && co.logo.b64) co.logo = { bytes: b64ToBytes(co.logo.b64), w: co.logo.w, h: co.logo.h, ext: co.logo.ext };
+  else delete co.logo;
+  return co;
+}
 
 /* ---------- team and cloud sync screen ---------- */
 let acctFrom = 'setup', acctEmail = '', invRole = 'inspector';

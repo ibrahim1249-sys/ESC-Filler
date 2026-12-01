@@ -5,7 +5,12 @@
   const PAGE_W = 15840, PAGE_H = 12240, MARGIN = 720;      // US Letter landscape, 0.5" margins
   const TEXT_W = PAGE_W - 2 * MARGIN;                      // 14400 twips
   const EMU_PER_TWIP = 635;
-  const TEAL = '4F8A12', SHADE = 'E3EFD2', GREY = 'F2F2F2', RED = 'FBE3D3';
+  const APP_NAME = 'ESC Filler';
+  const DEFAULT_COLOR = '4F8A12', GREY = 'F2F2F2', RED = 'FBE3D3';
+  let TEAL = DEFAULT_COLOR, SHADE = 'E3EFD2';
+  // light tint of a hex colour for table header rows
+  function tint(hex, k) { const n = parseInt(hex, 16); const c = [16, 8, 0].map(b => (n >> b) & 255).map(v => Math.round(v + (255 - v) * k)); return c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+  function setColor(hex) { const h = String(hex || '').replace('#', '').toUpperCase(); TEAL = /^[0-9A-F]{6}$/.test(h) ? h : DEFAULT_COLOR; SHADE = tint(TEAL, 0.85); }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -58,37 +63,42 @@
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${id}" name="Photo ${id}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="photo_${id}.jpg"/><pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   }
 
-  // ---------- the report ----------
-  // r = { company, inspector, site, visit, previous:[...], items:[...] }  (see app for shapes)
-  async function buildReport(JSZip, r) {
+  // ---------- the report: one content model, rendered to Word and to PDF ----------
+  // A block is a section bar, a note, a paragraph or a table. A table cell holds paragraphs;
+  // a paragraph is either text {runs:[{text,bold,italic,color,size}], align, before, after}
+  // or a picture {img:{bytes,w,h,ext}, maxW, maxH, align, after}. Sizes are in twips / half-points like Word.
+  const RUN = (text, o = {}) => ({ text: text == null ? '' : String(text), bold: !!o.bold, italic: !!o.italic, color: o.color, size: o.size });
+  const PP = (text, o = {}, po = {}) => ({ runs: [RUN(text, o)], align: po.align || o.align, before: po.before, after: po.after });
+  const IMG = (photo, maxW, maxH, o = {}) => (photo && photo.bytes ? { img: photo, maxW, maxH, align: o.align || 'center', after: o.after } : null);
+  const C = (text, o = {}) => ({ paras: [PP(text, o)], fill: o.fill, span: o.span, valign: o.valign });
+  const CP = (paras, o = {}) => ({ paras: paras.filter(Boolean), fill: o.fill, span: o.span, valign: o.valign });
+
+  function buildModel(r) {
     const pk = P.pack(r.site.pack);
     const ck = P.CHECKLISTS[pk.checklist] || P.CHECKLISTS.core;
-    const media = [];       // {rid, path, bytes}
-    let imgId = 100;
-    function addImage(photo, maxW, maxH) {
-      if (!photo || !photo.bytes) return '';
-      const n = media.length + 1;
-      const rid = `rIdImg${n}`, path = `media/photo_${n}.jpg`;
-      media.push({ rid, path, bytes: photo.bytes });
-      const [cx, cy] = fitPhoto(photo.w, photo.h, maxW, maxH);
-      return drawing(rid, cx, cy, ++imgId);
-    }
-
     const v = r.visit, s = r.site, ins = r.inspector, co = r.company || {};
-    let L = 0; const sec = t => sectionHead(`${'ABCDEFGHIJ'[L++]}. ${t}`);
-    const body = [];
+    setColor(co.reportColor);
+    const blocks = [];
+    let L = 0;
+    const sec = t => blocks.push({ t: 'section', text: `${'ABCDEFGHIJ'[L++]}. ${t}` });
+    const note = t => blocks.push({ t: 'note', text: t });
+    const tbl = (widths, rows, header) => blocks.push({ t: 'table', widths, rows, header });
+    const full = t => tbl([TEXT_W], [[C(t, { italic: true })]]);
 
     // Title block
-    body.push(table([9600, 4800], [row([
-      cell(9600, P_(co.name || 'Erosion and Sediment Control', { bold: true, size: 22, color: TEAL }) + P_('Erosion & Sediment Control Inspection Report', { bold: true, size: 30 }), { valign: 'center' }),
-      cell(4800, P_([co.address, co.phone].filter(Boolean).join('\n'), { size: 16, color: '444444' }, { align: 'right' }) +
-        P_(`Report no. ${s.jobNo || ''}-${(v.date || '').replace(/-/g, '')}`, { size: 16, color: '444444' }), { valign: 'center' })
-    ])]));
+    blocks.push({ t: 'table', widths: [9600, 4800], rows: [[
+      CP([co.logo && co.logo.bytes ? IMG(co.logo, 4320, 1080, { align: 'left', after: 60 }) : null,
+        PP(co.name || 'Erosion and Sediment Control', { bold: true, size: 22, color: TEAL }),
+        PP('Erosion & Sediment Control Inspection Report', { bold: true, size: 30 })], { valign: 'center' }),
+      CP([PP([co.address, co.phone].filter(Boolean).join('\n'), { size: 16, color: '444444' }, { align: 'right' }),
+        PP(`Report no. ${s.jobNo || ''}-${(v.date || '').replace(/-/g, '')}`, { size: 16, color: '444444' }, { align: 'right', before: 40 })], { valign: 'center' })
+    ]] });
 
-    // A + B: project and inspector
-    const half = TEXT_W / 2;
-    body.push(sec('PROJECT AND INSPECTOR'));
-    const ab = [
+    const half = TEXT_W / 2, q = half / 2;
+    const kv = rows => tbl([q, q, q, q], rows.map(x => [C(x[0], { bold: true, fill: GREY }), C(x[1]), C(x[2], { bold: true, fill: GREY }), C(x[3])]));
+
+    sec('PROJECT AND INSPECTOR');
+    kv([
       ['Project name', [s.jobNo, s.name].filter(Boolean).join(' '), 'Inspection date', fmtDate(v.date)],
       ['Site address / location', s.address, 'Time on site', [v.timeIn, v.timeOut].filter(Boolean).join(' to ')],
       ['Municipality', pk.id === 'core' ? (s.municipalityName || '') : pk.name, 'Municipal file no.', s.fileNo],
@@ -97,13 +107,9 @@
       ['Project start date', fmtDate(s.projectStart), 'Estimated end date', fmtDate(s.projectEnd)],
       ['ESC inspector', ins.name, 'Title and credentials', [ins.title, ins.credentials].filter(Boolean).join(', ')],
       ['Inspection company', ins.company || co.name, pk.requireProfessional ? 'Responsible ESC professional (P.Eng / CPESC)' : 'Responsible ESC professional', s.professional]
-    ];
-    body.push(table([half / 2, half / 2 + 0, half / 2, half / 2], ab.map(x => row([
-      tcText(half / 2, x[0], { bold: true, fill: GREY }), tcText(half / 2, x[1]),
-      tcText(half / 2, x[2], { bold: true, fill: GREY }), tcText(half / 2, x[3])]))));
+    ]);
 
-    // C: inspection details
-    body.push(sec('INSPECTION DETAILS'));
+    sec('INSPECTION DETAILS');
     const rainNote = (v.rain24 != null || v.rain48 != null) ? `${v.rain24 != null ? v.rain24.toFixed(1) + ' mm in last 24 h' : ''}${v.rain24 != null && v.rain48 != null ? ', ' : ''}${v.rain48 != null ? v.rain48.toFixed(1) + ' mm in last 48 h' : ''}` : '';
     const cd = [
       ['Reason for inspection', v.reason, 'Previous inspection', fmtDate(v.prevDate) || 'None on record'],
@@ -112,122 +118,138 @@
       ['Stage of construction', (v.stage || []).join(', '), 'Attendees', v.attendees],
     ];
     if (pk.recordNotified) cd.push(['Notified of deficiencies', v.notifiedWho, 'Notified when / how', v.notifiedWhen]);
-    body.push(table([half / 2, half / 2, half / 2, half / 2], cd.map(x => row([
-      tcText(half / 2, x[0], { bold: true, fill: GREY }), tcText(half / 2, x[1]),
-      tcText(half / 2, x[2], { bold: true, fill: GREY }), tcText(half / 2, x[3])]))));
+    kv(cd);
 
-    // D: checklist
-    body.push(sec(`INSPECTION CHECKLIST (${ck.name})`));
+    sec(`INSPECTION CHECKLIST (${ck.name})`);
     const cw = [500, 7600, 700, 700, 700, 4200];
-    const crow = [row(['#', 'Question', 'Yes', 'No', 'N/A', 'Notes'].map((t, i) => tcText(cw[i], t, { bold: true, fill: SHADE, align: i >= 2 && i <= 4 ? 'center' : undefined })), { header: true })];
-    ck.items.forEach((it, i) => {
+    const crows = ck.items.map((it, i) => {
       const a = (v.checklist && v.checklist[i]) || {};
       const flagged = a.a && a.a === it.flagOn;
-      const mark = (x, k) => tcText(cw[k], a.a === x ? 'X' : '', { bold: true, align: 'center', fill: a.a === x && flagged ? RED : undefined });
-      crow.push(row([tcText(cw[0], String(i + 1), { align: 'center' }), tcText(cw[1], it.q),
-        mark('Yes', 2), mark('No', 3), mark('N/A', 4), tcText(cw[5], a.note || '', { fill: flagged && !a.note ? RED : undefined })]));
+      const mark = x => C(a.a === x ? 'X' : '', { bold: true, align: 'center', fill: a.a === x && flagged ? RED : undefined });
+      return [C(String(i + 1), { align: 'center' }), C(it.q), mark('Yes'), mark('No'), mark('N/A'), C(a.note || '', { fill: flagged && !a.note ? RED : undefined })];
     });
-    body.push(table(cw, crow));
+    tbl(cw, crows, ['#', 'Question', 'Yes', 'No', 'N/A', 'Notes'].map((t, i) => C(t, { bold: true, fill: SHADE, align: i >= 2 && i <= 4 ? 'center' : undefined })));
 
-    // Water quality monitoring (optional)
     const samples = (v.water || []).filter(x => x && (x.ntu !== '' || x.ph !== '' || x.tss !== ''));
     if (pk.water || samples.length) {
-      body.push(sec('WATER QUALITY MONITORING'));
-      if (pk.water) body.push(P_('Limits (' + pk.short + '): ' + pk.water.text + '.', { italic: true, size: 16, color: '555555' }, { after: 60 }));
-      if (!samples.length) body.push(table([TEXT_W], [row([tcText(TEXT_W, v.noDischarge ? 'No discharge from the site at the time of inspection; no samples taken.' : 'No samples recorded at this inspection.', { italic: true })])]));
+      sec('WATER QUALITY MONITORING');
+      if (pk.water) note('Limits (' + pk.short + '): ' + pk.water.text + '.');
+      if (!samples.length) full(v.noDischarge ? 'No discharge from the site at the time of inspection; no samples taken.' : 'No samples recorded at this inspection.');
       else {
         const ww = [3000, 1100, 1500, 1200, 1400, 2600, 3600];
-        const wr = [row(['Sample point', 'Time', 'Turbidity (NTU)', 'pH', 'TSS (mg/L)', 'Result', 'Notes'].map((t, i) => tcText(ww[i], t, { bold: true, fill: SHADE })), { header: true })];
-        for (const x of samples) {
+        tbl(ww, samples.map(x => {
           const flags = x.flags || [];
-          wr.push(row([tcText(ww[0], x.point), tcText(ww[1], x.time), tcText(ww[2], x.ntu), tcText(ww[3], x.ph), tcText(ww[4], x.tss),
-            tcText(ww[5], flags.length ? 'Exceeds: ' + flags.join('; ') : (pk.water ? 'Within limits' : 'Recorded'), { bold: true, fill: flags.length ? RED : undefined }), tcText(ww[6], x.note)]));
-        }
-        body.push(table(ww, wr));
+          return [C(x.point), C(x.time), C(x.ntu), C(x.ph), C(x.tss),
+            C(flags.length ? 'Exceeds: ' + flags.join('; ') : (pk.water ? 'Within limits' : 'Recorded'), { bold: true, fill: flags.length ? RED : undefined }), C(x.note)];
+        }), ['Sample point', 'Time', 'Turbidity (NTU)', 'pH', 'TSS (mg/L)', 'Result', 'Notes'].map(t => C(t, { bold: true, fill: SHADE })));
       }
     }
 
-    // E: previous deficiencies follow-up
-    body.push(sec('FOLLOW-UP OF DEFICIENCIES FROM PREVIOUS INSPECTIONS'));
-    if (!r.previous || !r.previous.length) {
-      body.push(table([TEXT_W], [row([tcText(TEXT_W, r.previousNote || 'No open deficiencies carried forward.', { italic: true })])]));
-    } else {
-      const ew = [900, 2300, 2300, 1100, 1300, 1100, 2400, 3000];
-      const er = [row(['Item', 'Control', 'Location', 'Found', 'Status', 'Date corrected', 'Notes', 'Current photo'].map((t, i) => tcText(ew[i], t, { bold: true, fill: SHADE })), { header: true })];
-      for (const pdef of r.previous) {
-        const img = pdef.afterPhoto ? addImage(pdef.afterPhoto, ew[7] - 200, 2200) : '';
-        er.push(row([tcText(ew[0], pdef.ref), tcText(ew[1], pdef.controlName), tcText(ew[2], pdef.location), tcText(ew[3], fmtDate(pdef.found)),
-          tcText(ew[4], pdef.status, { bold: true, fill: /open|partly/i.test(pdef.status) ? RED : undefined }),
-          tcText(ew[5], fmtDate(pdef.corrected) + (pdef.verifiedBy ? `\n(${pdef.verifiedBy})` : '')), tcText(ew[6], pdef.note),
-          cell(ew[7], img ? para(img, { align: 'center' }) : P_(pdef.status === 'Fixed' ? '' : 'Not re-photographed', { italic: true, color: '777777' }))]));
-      }
-      body.push(table(ew, er));
+    sec('FOLLOW-UP OF DEFICIENCIES FROM PREVIOUS INSPECTIONS');
+    if (!r.previous || !r.previous.length) full(r.previousNote || 'No open deficiencies carried forward.');
+    else {
+      const ew = [1400, 2100, 2100, 1100, 1300, 1100, 2300, 3000];
+      tbl(ew, r.previous.map(pd => [C(pd.ref), C(pd.controlName), C(pd.location), C(fmtDate(pd.found)),
+        C(pd.status, { bold: true, fill: /open|partly|not checked/i.test(pd.status) ? RED : undefined }),
+        C(fmtDate(pd.corrected) + (pd.verifiedBy ? `\n(${pd.verifiedBy})` : '')), C(pd.note),
+        pd.afterPhoto ? CP([IMG(pd.afterPhoto, ew[7] - 200, 2200)]) : C(pd.status === 'Fixed' ? '' : 'Not re-photographed', { italic: true, color: '777777' })
+      ]), ['Item', 'Control', 'Location', 'Found', 'Status', 'Date corrected', 'Notes', 'Current photo'].map(t => C(t, { bold: true, fill: SHADE })));
     }
 
-    // F: control and practice assessment
-    body.push(sec('CONTROL AND PRACTICE ASSESSMENT'));
-    if (pk.allControls) body.push(P_('All controls and practices on the ESC drawing(s) being followed are listed below, including those found working.', { italic: true, size: 16, color: '555555' }, { after: 60 }));
+    sec('CONTROL AND PRACTICE ASSESSMENT');
+    if (pk.allControls) note('All controls and practices on the ESC drawing(s) being followed are listed below, including those found working.');
     const fw = [700, 2000, 3100, 3700, 2600, 2300];
-    const fr = [row(['Item', 'Control / location', 'Photo', 'Observations', 'Requirement', 'Priority / due / responsible'].map((t, i) => tcText(fw[i], t, { bold: true, fill: SHADE })), { header: true })];
-    if (!r.items || !r.items.length) {
-      fr.push(row([cell(TEXT_W, P_('No controls recorded at this inspection.', { italic: true }), { span: 6 })]));
-    }
+    const frows = [];
+    if (!r.items || !r.items.length) frows.push([C('No controls recorded at this inspection.', { italic: true, span: 6 })]);
     for (const it of r.items || []) {
-      const c = P.control(it.control);
-      const cond = P.condition(it.condition);
-      const imgs = (it.photos || []).map(ph => para(addImage(ph, fw[2] - 200, 2600), { align: 'center', after: 40 })).join('');
+      const c = P.control(it.control), cond = P.condition(it.condition);
       const pri = (P.PRIORITIES.find(x => x.id === it.priority) || {}).label || '';
       const isDef = it.condition !== 'ok';
-      fr.push(row([
-        tcText(fw[0], it.ref, { bold: true }),
-        cell(fw[1], P_(it.control === 'other' ? (it.otherName || 'Other') : c.name, { bold: true }) + P_(it.location || '')),
-        cell(fw[2], imgs || P_('No photo', { italic: true, color: '777777' })),
-        cell(fw[3], P_(it.description || '') + (it.note ? P_(it.note, { italic: true }, { before: 60 }) : '')),
-        cell(fw[4], P_(cond.req, { bold: true }) + (isDef ? P_(it.action || '', {}, { before: 40 }) : ''), { fill: isDef ? RED : undefined }),
-        cell(fw[5], isDef ? (P_(pri, { bold: true }) + P_(it.due ? 'Due ' + fmtDate(it.due) : '') + P_(it.responsible ? 'By: ' + it.responsible : '')) : P_('—'))
-      ]));
+      const photos = (it.photos || []).map(ph => IMG(ph, fw[2] - 200, 2600, { after: 40 })).filter(Boolean);
+      frows.push([
+        C(it.ref, { bold: true }),
+        CP([PP(it.control === 'other' ? (it.otherName || 'Other') : c.name, { bold: true }), PP(it.location || '')]),
+        photos.length ? CP(photos) : C('No photo', { italic: true, color: '777777' }),
+        CP([PP(it.description || ''), it.note ? PP(it.note, { italic: true }, { before: 60 }) : null]),
+        CP([PP(cond.req, { bold: true }), isDef && it.action ? PP(it.action, {}, { before: 40 }) : null], { fill: isDef ? RED : undefined }),
+        isDef ? CP([PP(pri, { bold: true }), it.due ? PP('Due ' + fmtDate(it.due)) : null, it.responsible ? PP('By: ' + it.responsible) : null]) : C('-', { align: 'center' })
+      ]);
     }
-    body.push(table(fw, fr));
+    tbl(fw, frows, ['Item', 'Control / location', 'Photo', 'Observations', 'Requirement', 'Priority / due / responsible'].map(t => C(t, { bold: true, fill: SHADE })));
 
-    // G: closing and sign-off
-    body.push(sec('SUMMARY AND SIGN-OFF'));
+    sec('SUMMARY AND SIGN-OFF');
     const defs = (r.items || []).filter(i => i.condition !== 'ok').length;
     const openPrev = (r.previous || []).filter(x => x.status !== 'Fixed' && x.status !== 'No longer applicable').length;
+    const n = (r.items || []).length;
     const g = [
       ['Overall assessment', v.closing || ''],
-      ['Summary', `${(r.items || []).length} control(s) assessed, ${defs} new deficienc${defs === 1 ? 'y' : 'ies'}, ${openPrev} carried-forward item(s) still open.` + (v.closingNote ? '\n' + v.closingNote : '')],
-      ['Corrective action timeline', pk.dueRule || 'Corrective actions to be completed by the due dates listed in section F.'],
-      ['Inspection requirements (' + pk.short + ')', `Frequency: ${pk.frequency}.\nEvent trigger: ${pk.rain.text}. ${pk.melt ? 'Melt: ' + pk.melt + '.' : ''}`],
+      ['Summary', `${n} control${n === 1 ? '' : 's'} assessed, ${defs} new deficienc${defs === 1 ? 'y' : 'ies'}, ${openPrev} carried-forward item${openPrev === 1 ? '' : 's'} still open.` + (v.closingNote ? '\n' + v.closingNote : '')],
+      ['Corrective action timeline', pk.dueRule || 'Corrective actions to be completed by the due dates listed in the control assessment above.'],
+      ['Inspection requirements (' + pk.short + ')', `Frequency: ${pk.frequency}.\nEvent trigger: ${pk.rain.text}.${pk.melt ? ' Melt: ' + pk.melt + '.' : ''}`],
     ];
     if (pk.notes && pk.notes.length) g.push(['Local notes', pk.notes.join('\n')]);
     const gw = [3200, TEXT_W - 3200];
-    body.push(table(gw, g.map(x => row([tcText(gw[0], x[0], { bold: true, fill: GREY }), tcText(gw[1], x[1], x[0] === 'Overall assessment' ? { bold: true } : {})]))));
+    tbl(gw, g.map(x => [C(x[0], { bold: true, fill: GREY }), C(x[1], x[0] === 'Overall assessment' ? { bold: true } : {})]));
 
     const sw = [3600, 3600, 3600, 3600];
-    const sig = [row([
-      cell(sw[0], P_('Inspected by', { bold: true }) + P_(ins.name) + P_([ins.title, ins.credentials].filter(Boolean).join(', '), { size: 16 })),
-      cell(sw[1], P_('Signature', { bold: true }) + P_('\n\n')),
-      cell(sw[2], P_(pk.requireProfessional ? 'Reviewed by (P.Eng / CPESC)' : 'Reviewed by', { bold: true }) + P_(s.professional || '')),
-      cell(sw[3], P_('Signature / stamp', { bold: true }) + P_('\n\n'))
-    ])];
-    body.push(table(sw, sig));
+    tbl(sw, [[
+      CP([PP('Inspected by', { bold: true }), PP(ins.name), PP([ins.title, ins.credentials].filter(Boolean).join(', '), { size: 16 })]),
+      CP([PP('Signature', { bold: true }), PP('\n\n')]),
+      CP([PP(pk.requireProfessional ? 'Reviewed by (P.Eng / CPESC)' : 'Reviewed by', { bold: true }), PP(s.professional || '')]),
+      CP([PP('Signature / stamp', { bold: true }), PP('\n\n')])
+    ]]);
 
-    body.push(P_('ESC Filler is a reporting tool. This report records the inspector\'s observations; it does not replace the inspector\'s judgment or the requirements of the approved ESC plan, permit or municipality. The inspector named above is responsible for its content. ' + (pk.retention || ''), { size: 14, color: '666666' }, { before: 60 }));
+    blocks.push({ t: 'para', para: PP(`${APP_NAME} is a reporting tool. This report records the inspector's observations; it does not replace the inspector's judgment or the requirements of the approved ESC plan, permit or municipality. The inspector named above is responsible for its content. ` + (pk.retention || ''), { size: 14, color: '666666' }, { before: 60 }) });
 
-    // ---------- assemble ----------
+    return {
+      blocks,
+      footer: `${s.jobNo || ''} ${s.name || ''}  |  ESC inspection ${fmtDate(v.date)}  |  ${pk.short} rules`,
+      title: 'ESC Inspection ' + (s.jobNo || '') + ' ' + fmtDate(v.date),
+      author: ins.name || APP_NAME
+    };
+  }
+
+  // ---------- Word renderer ----------
+  async function buildReport(JSZip, r) {
+    const m = buildModel(r);
+    const media = [];
+    let imgId = 100;
+    function addImage(photo, maxW, maxH) {
+      const k = media.length + 1;
+      const rid = `rIdImg${k}`, path = `media/photo_${k}.${photo.ext === 'png' ? 'png' : 'jpg'}`;
+      media.push({ rid, path, bytes: photo.bytes });
+      const [cx, cy] = fitPhoto(photo.w, photo.h, maxW, maxH);
+      return drawing(rid, cx, cy, ++imgId);
+    }
+    const paraX = p => p.img ? para(addImage(p.img, p.maxW, p.maxH), { align: p.align, after: p.after })
+      : para(p.runs.map(ru => run(ru.text, ru)).join(''), { align: p.align, before: p.before, after: p.after });
+    const rowX = (widths, cells, o) => {
+      let col = 0;
+      return row(cells.map(c => {
+        const w = widths.slice(col, col + (c.span || 1)).reduce((a, b) => a + b, 0); col += c.span || 1;
+        return cell(w, c.paras.map(paraX).join('') || para(''), { fill: c.fill, span: c.span, valign: c.valign });
+      }), o);
+    };
+    const body = m.blocks.map(b => {
+      if (b.t === 'section') return sectionHead(b.text);
+      if (b.t === 'note') return P_(b.text, { italic: true, size: 16, color: '555555' }, { after: 60 });
+      if (b.t === 'para') return paraX(b.para);
+      const rows = [];
+      if (b.header) rows.push(rowX(b.widths, b.header, { header: true }));
+      for (const rr of b.rows) rows.push(rowX(b.widths, rr));
+      return table(b.widths, rows);
+    });
+
     const sect = `<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter1"/><w:pgSz w:w="${PAGE_W}" w:h="${PAGE_H}" w:orient="landscape"/><w:pgMar w:top="${MARGIN}" w:right="${MARGIN}" w:bottom="${MARGIN}" w:left="${MARGIN}" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`;
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join('')}${sect}</w:body></w:document>`;
-
-    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="${TEXT_W}"/></w:tabs></w:pPr>${run(`${s.jobNo || ''} ${s.name || ''}  |  ESC inspection ${fmtDate(v.date)}  |  ${pk.short} rules`, { size: 14, color: '666666' })}<w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:tab/><w:t xml:space="preserve">Page </w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
-
+    const fr = `<w:rPr><w:sz w:val="14"/><w:color w:val="666666"/></w:rPr>`;
+    const fld = (t) => `<w:r>${fr}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${fr}<w:instrText xml:space="preserve"> ${t} </w:instrText></w:r><w:r>${fr}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${fr}<w:t>1</w:t></w:r><w:r>${fr}<w:fldChar w:fldCharType="end"/></w:r>`;
+    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="${TEXT_W}"/></w:tabs></w:pPr>${run(m.footer, { size: 14, color: '666666' })}<w:r>${fr}<w:tab/><w:t xml:space="preserve">Page </w:t></w:r>${fld('PAGE')}<w:r>${fr}<w:t xml:space="preserve"> of </w:t></w:r>${fld('NUMPAGES')}</w:p></w:ftr>`;
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="18"/><w:szCs w:val="18"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
-
-    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${media.map(m => `<Relationship Id="${m.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${m.path}"/>`).join('')}</Relationships>`;
-
-    const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
-
+    const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${media.map(x => `<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${x.path}"/>`).join('')}</Relationships>`;
+    const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-    const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc('ESC Inspection ' + (s.jobNo || '') + ' ' + fmtDate(v.date))}</dc:title><dc:creator>${esc(ins.name || 'ESC Filler')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`;
+    const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(m.title)}</dc:title><dc:creator>${esc(m.author)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`;
 
     const zip = new JSZip();
     zip.file('[Content_Types].xml', types);
@@ -237,20 +259,122 @@
     zip.file('word/styles.xml', stylesXml);
     zip.file('word/footer1.xml', footerXml);
     zip.file('word/_rels/document.xml.rels', rels);
-    for (const m of media) zip.file('word/' + m.path, m.bytes);
+    for (const x of media) zip.file('word/' + x.path, x.bytes);
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  // ---------- PDF renderer (same model, drawn with jsPDF; works offline) ----------
+  function buildPdf(jsPDF, r) {
+    const m = buildModel(r);
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true });
+    const PW = PAGE_W / 20, PH = PAGE_H / 20, MG = MARGIN / 20, BOTTOM = PH - MG - 6;
+    const PAD = { t: 2.5, b: 2.5, l: 4, r: 4 };
+    const pt = tw => tw / 20;
+    const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    const clean = t => String(t == null ? '' : t)
+      .replace(/[‘’′]/g, "'").replace(/[“”″]/g, '"').replace(/[–−]/g, '-').replace(/—/g, '-')
+      .replace(/…/g, '...').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/ /g, ' ').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ]/g, '');
+    const setFont = ru => { doc.setFont('helvetica', ru.bold && ru.italic ? 'bolditalic' : ru.bold ? 'bold' : ru.italic ? 'italic' : 'normal'); doc.setFontSize((ru.size || 18) / 2); };
+    const lh = ru => (ru.size || 18) / 2 * 1.16;
+    let y = MG;
+    const newPage = () => { doc.addPage(); y = MG; };
+
+    // measure / draw one paragraph inside width w; returns height
+    function measurePara(p, w) {
+      if (p.img) { const [cw, ch] = imgSize(p, w); return ch + pt(p.after || 0); }
+      const ru = p.runs[0] || RUN('');
+      setFont(ru);
+      const lines = clean(ru.text) === '' ? [''] : doc.splitTextToSize(clean(ru.text), w);
+      return pt(p.before || 0) + lines.length * lh(ru) + pt(p.after || 0);
+    }
+    function imgSize(p, w) {
+      const maxW = Math.min(pt(p.maxW), w), maxH = pt(p.maxH);
+      const s = Math.min(maxW / p.img.w, maxH / p.img.h);
+      return [p.img.w * s, p.img.h * s];
+    }
+    function drawPara(p, x, yy, w) {
+      if (p.img) {
+        const [iw, ih] = imgSize(p, w);
+        const ix = p.align === 'left' ? x : p.align === 'right' ? x + w - iw : x + (w - iw) / 2;
+        try { doc.addImage(p.img.bytes, p.img.ext === 'png' ? 'PNG' : 'JPEG', ix, yy, iw, ih, undefined, 'FAST'); } catch (e) { /* unreadable image: leave the space blank */ }
+        return ih + pt(p.after || 0);
+      }
+      const ru = p.runs[0] || RUN('');
+      setFont(ru); doc.setTextColor(...rgb(ru.color || '1A1A1A'));
+      const lines = clean(ru.text) === '' ? [''] : doc.splitTextToSize(clean(ru.text), w);
+      let cy = yy + pt(p.before || 0);
+      for (const ln of lines) {
+        const base = cy + lh(ru) * 0.8;
+        if (p.align === 'center') doc.text(ln, x + w / 2, base, { align: 'center' });
+        else if (p.align === 'right') doc.text(ln, x + w, base, { align: 'right' });
+        else doc.text(ln, x, base);
+        cy += lh(ru);
+      }
+      return cy - yy + pt(p.after || 0);
+    }
+    const cellH = (c, w) => PAD.t + c.paras.reduce((a, p) => a + measurePara(p, w - PAD.l - PAD.r), 0) + PAD.b;
+    function layoutRow(widths, cells) {
+      let col = 0;
+      const out = cells.map(c => { const w = pt(widths.slice(col, col + (c.span || 1)).reduce((a, b) => a + b, 0)); const x = MG + pt(widths.slice(0, col).reduce((a, b) => a + b, 0)); col += c.span || 1; return { c, x, w }; });
+      return { cells: out, h: Math.max(...out.map(o => cellH(o.c, o.w)), 10) };
+    }
+    function drawRow(lr) {
+      doc.setDrawColor(154, 165, 161); doc.setLineWidth(0.5);
+      for (const { c, x, w } of lr.cells) {
+        if (c.fill) { doc.setFillColor(...rgb(c.fill)); doc.rect(x, y, w, lr.h, 'F'); }
+        doc.rect(x, y, w, lr.h, 'S');
+        const contentH = cellH(c, w);
+        let cy = y + PAD.t + (c.valign === 'center' ? (lr.h - contentH) / 2 : 0);
+        for (const p of c.paras) cy += drawPara(p, x + PAD.l, cy, w - PAD.l - PAD.r);
+      }
+      y += lr.h;
+    }
+    for (let bi = 0; bi < m.blocks.length; bi++) {
+      const b = m.blocks[bi];
+      if (b.t === 'section') {
+        const h = 16;
+        if (y + h + 60 > BOTTOM) newPage();          // keep the bar with what follows
+        doc.setFillColor(...rgb(TEAL)); doc.rect(MG, y, PW - 2 * MG, h, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+        doc.text(clean(b.text), MG + PAD.l, y + 11.2);
+        y += h;
+      } else if (b.t === 'note' || b.t === 'para') {
+        const p = b.t === 'note' ? PP(b.text, { italic: true, size: 16, color: '555555' }, { after: 60 }) : b.para;
+        const h = measurePara(p, PW - 2 * MG);
+        if (y + h > BOTTOM) newPage();
+        y += drawPara(p, MG, y + 2, PW - 2 * MG) + 2;
+      } else {
+        const head = b.header ? layoutRow(b.widths, b.header) : null;
+        const rows = b.rows.map(rr => layoutRow(b.widths, rr));
+        rows.forEach((lr, i) => {
+          const need = lr.h + (i === 0 && head ? head.h : 0);
+          if (y + need > BOTTOM && y > MG + 1) { newPage(); if (head) drawRow(head); }
+          else if (i === 0 && head) drawRow(head);
+          drawRow(lr);
+        });
+        y += 7;
+      }
+    }
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(102, 102, 102);
+      doc.text(clean(m.footer), MG, PH - MG / 2);
+      doc.text(`Page ${i} of ${pages}`, PW - MG, PH - MG / 2, { align: 'right' });
+    }
+    doc.setProperties({ title: m.title, author: m.author, creator: APP_NAME });
+    return new Uint8Array(doc.output('arraybuffer'));
   }
 
   // ---------- Excel log ----------
   function colName(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
   // sheets: [{name, rows:[[...]], widths:[...]}]; first row is header
-  async function buildXlsx(JSZip, sheets) {
+  async function buildXlsx(JSZip, sheets, color) {
     const zip = new JSZip();
     zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
     zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
     zip.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
     zip.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
-    zip.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4F8A12"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+    zip.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF${/^[0-9A-Fa-f]{6}$/.test(String(color || '')) ? String(color).toUpperCase() : DEFAULT_COLOR}"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
     sheets.forEach((sh, si) => {
       const cols = '<cols>' + sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
       const rowsXml = sh.rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((val, ci) => {
@@ -293,7 +417,7 @@
     return null;
   }
 
-  const api = { buildReport, buildXlsx, weatherURL, parseWeather, rainTrigger, fmtDate };
+  const api = { buildReport, buildPdf, buildModel, buildXlsx, weatherURL, parseWeather, rainTrigger, fmtDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ESCReport = api;
 })(this);
