@@ -364,11 +364,14 @@ const isStandalone = () => NATIVE || window.matchMedia('(display-mode: standalon
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function renderTips(box) {
   box.innerHTML = '';
-  if (!isStandalone()) {
+  if (!isStandalone() && box.id === 'startTips' && !settings.hideInstallTip) {
     const b = el('div', { class: 'banner info small' });
     b.append(el('strong', {}, 'Install it on your phone. '));
     b.append(document.createTextNode(isIOS() ? 'In Safari tap Share, then "Add to Home Screen". It then works with no signal and your data is kept safely.' : 'It then opens like an app and works with no signal.'));
-    if (installEvt) { const btn = el('button', { class: 'btn ghost inline', type: 'button', style: 'margin-top:8px', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderTips(box); } }, 'Install'); b.append(el('br'), btn); }
+    const acts = el('div', { class: 'row', style: 'margin-top:8px;gap:8px' });
+    if (installEvt) acts.append(el('button', { class: 'btn ghost inline', type: 'button', onclick: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderTips(box); } }, 'Install'));
+    acts.append(el('button', { class: 'btn ghost inline', type: 'button', onclick: () => { settings.hideInstallTip = true; saveSettings(); renderTips(box); } }, 'Not now'));
+    b.append(acts);
     box.append(b);
   }
   const days = settings.lastBackup ? (Date.now() - settings.lastBackup) / 864e5 : Infinity;
@@ -974,7 +977,7 @@ const FORMATS = [{ id: 'pdf', label: 'PDF' }, { id: 'docx', label: 'Word' }, { i
 function renderFormat() { chipRow($('sFormat'), FORMATS, x => (settings.reportFormat || 'both') === x, x => { settings.reportFormat = x; renderFormat(); }); }
 
 /* ---------- company logo and report colour ---------- */
-const REPORT_COLORS = [{ id: '', label: 'App green' }, { id: '16706A', label: 'Teal' }, { id: '1F3550', label: 'Navy' }, { id: '2C5D8A', label: 'Blue' }, { id: '2E2B28', label: 'Charcoal' }, { id: 'A32020', label: 'Red' }, { id: 'B35C00', label: 'Orange' }];
+const REPORT_COLORS = [{ id: '', label: 'Default' }, { id: '16706A', label: 'Teal' }, { id: '1F3550', label: 'Navy' }, { id: '2C5D8A', label: 'Blue' }, { id: '2E2B28', label: 'Charcoal' }, { id: 'A32020', label: 'Red' }, { id: 'B35C00', label: 'Orange' }];
 function renderBrand() {
   const co = settings.company, lock = typeof Cloud !== 'undefined' && Cloud.company && !Cloud.isAdmin;
   $('sLogoImg').hidden = !co.logo; if (co.logo) $('sLogoImg').src = `data:image/${co.logo.ext === 'png' ? 'png' : 'jpeg'};base64,${co.logo.b64}`;
