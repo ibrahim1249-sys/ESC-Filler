@@ -153,6 +153,10 @@ select{appearance:auto}
       <label class="field"><span class="lbl">Credentials</span><input type="text" id="sCred" placeholder="e.g. CISEC, CPESC"></label>
     </div>
     <span class="hint">Many municipalities require the inspector's title and credentials on every report. Leave blank if none.</span>
+    <div class="field"><span class="lbl">Your signature (optional)</span>
+      <canvas id="sSig" width="600" height="180" style="width:100%;height:120px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);touch-action:none;margin-top:6px"></canvas>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px"><span class="hint" style="margin:0">Sign with your finger. It's added to the signature box on every report.</span><button class="btn ghost inline" id="sSigClear" type="button">Clear</button></div>
+    </div>
     <h3>Company (top of the report)</h3>
     <label class="field"><span class="lbl">Company name</span><input type="text" id="sCo"></label>
     <label class="field"><span class="lbl">Address</span><input type="text" id="sCoAddr"></label>

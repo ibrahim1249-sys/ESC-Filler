@@ -153,6 +153,10 @@ select{appearance:auto}
       <label class="field"><span class="lbl">Credentials</span><input type="text" id="sCred" placeholder="e.g. CISEC, CPESC"></label>
     </div>
     <span class="hint">Many municipalities require the inspector's title and credentials on every report. Leave blank if none.</span>
+    <div class="field"><span class="lbl">Your signature (optional)</span>
+      <canvas id="sSig" width="600" height="180" style="width:100%;height:120px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);touch-action:none;margin-top:6px"></canvas>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px"><span class="hint" style="margin:0">Sign with your finger. It's added to the signature box on every report.</span><button class="btn ghost inline" id="sSigClear" type="button">Clear</button></div>
+    </div>
     <h3>Company (top of the report)</h3>
     <label class="field"><span class="lbl">Company name</span><input type="text" id="sCo"></label>
     <label class="field"><span class="lbl">Address</span><input type="text" id="sCoAddr"></label>
@@ -1630,6 +1634,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       ['Stage of construction', (v.stage || []).join(', '), 'Attendees', v.attendees],
     ];
     if (pk.recordNotified) cd.push(['Notified of deficiencies', v.notifiedWho, 'Notified when / how', v.notifiedWhen]);
+    const nDef = (r.items || []).filter(i => i.condition !== 'ok').length, nUrg = (r.items || []).filter(i => i.condition !== 'ok' && i.priority === 'urgent').length;
+    const nOpen = (r.previous || []).filter(x => x.status !== 'Fixed' && x.status !== 'No longer applicable').length;
+    cd.unshift(['Overall assessment', v.closing || '', 'Deficiencies', `${nDef} new${nUrg ? ` (${nUrg} urgent)` : ''}, ${nOpen} carried forward open`]);
     kv(cd);
 
     sec(`INSPECTION CHECKLIST (${ck.name})`);
@@ -1706,7 +1713,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const sw = [3600, 3600, 3600, 3600];
     tbl(sw, [[
       CP([PP('Inspected by', { bold: true }), PP(ins.name), PP([ins.title, ins.credentials].filter(Boolean).join(', '), { size: 16 })]),
-      CP([PP('Signature', { bold: true }), PP('\n\n')]),
+      CP([PP('Signature', { bold: true }), ins.signature && ins.signature.bytes ? IMG(ins.signature, 3000, 640, { align: 'left' }) : PP('\n\n')]),
       CP([PP(pk.requireProfessional ? 'Reviewed by (P.Eng / CPESC)' : 'Reviewed by', { bold: true }), PP(s.professional || '')]),
       CP([PP('Signature / stamp', { bold: true }), PP('\n\n')])
     ]]);
@@ -2862,10 +2869,10 @@ function openSetup(from) {
   renderCloudCard();
   const lockCo = typeof Cloud !== 'undefined' && Cloud.company && !Cloud.isAdmin;
   ['sCo', 'sCoAddr', 'sCoPhone'].forEach(id => { $(id).disabled = !!lockCo; });
-  renderBrand(); renderSetupSites(); $('setupErr').hidden = true; show('setup');
+  renderBrand(); renderSignature(); renderSetupSites(); $('setupErr').hidden = true; show('setup');
 }
 function collectSetup() {
-  settings.inspector = { name: $('sName').value.trim(), title: $('sTitle').value.trim(), credentials: $('sCred').value.trim() };
+  settings.inspector = { ...settings.inspector, name: $('sName').value.trim(), title: $('sTitle').value.trim(), credentials: $('sCred').value.trim() };
   settings.company = { ...settings.company, name: $('sCo').value.trim(), address: $('sCoAddr').value.trim(), phone: $('sCoPhone').value.trim() };
   settings.to = $('sTo').value.trim(); settings.scriptUrl = $('sScript').value.trim();
   settings.cc = $('sCc').value.trim(); settings.driveFiling = $('sDrive').checked;
@@ -3442,7 +3449,7 @@ async function reportFor(s) {
       note: f.note || '', afterPhoto: f.photoId ? await photoForReport(f.photoId) : null });
   }
   return {
-    company: companyForReport(), inspector: { ...settings.inspector, company: settings.company.name },
+    company: companyForReport(), inspector: inspectorForReport(),
     site: { ...s, municipalityName: s.town },
     visit: { ...v, date: trip.date },
     previous, items
@@ -3649,6 +3656,38 @@ $('closeTrip').onclick = async () => {
 
 const FORMATS = [{ id: 'pdf', label: 'PDF' }, { id: 'docx', label: 'Word' }, { id: 'both', label: 'PDF and Word' }];
 function renderFormat() { chipRow($('sFormat'), FORMATS, x => (settings.reportFormat || 'both') === x, x => { settings.reportFormat = x; renderFormat(); }); }
+
+
+/* ---------- inspector signature ---------- */
+const sigPad = (() => {
+  const c = $('sSig'), ctx = c.getContext('2d'); let drawing = false, dirty = false, last = null;
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213D';
+  c.addEventListener('pointerdown', e => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); e.preventDefault(); });
+  c.addEventListener('pointermove', e => { if (!drawing) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; dirty = true; e.preventDefault(); });
+  const end = () => { if (!drawing) return; drawing = false; if (dirty) save(); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  function save() {
+    // crop to the ink so the signature sits neatly in the report box
+    const d = ctx.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 <= x0) return;
+    const pad = 8, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2, o = document.createElement('canvas'); o.width = w; o.height = h;
+    o.getContext('2d').drawImage(c, x0 - pad, y0 - pad, w, h, 0, 0, w, h);
+    settings.inspector.signature = { b64: o.toDataURL('image/png').split(',')[1], w, h, ext: 'png' };
+  }
+  return {
+    clear() { ctx.clearRect(0, 0, c.width, c.height); dirty = false; },
+    show(sig) { this.clear(); if (!sig) return; const im = new Image(); im.onload = () => { const k = Math.min(c.width / im.width, c.height / im.height, 1); ctx.drawImage(im, (c.width - im.width * k) / 2, (c.height - im.height * k) / 2, im.width * k, im.height * k); }; im.src = 'data:image/png;base64,' + sig.b64; }
+  };
+})();
+function renderSignature() { sigPad.show(settings.inspector.signature); }
+$('sSigClear').onclick = () => { sigPad.clear(); delete settings.inspector.signature; };
+function inspectorForReport() {
+  const ins = { ...settings.inspector, company: settings.company.name };
+  if (ins.signature && ins.signature.b64) ins.signature = { bytes: b64ToBytes(ins.signature.b64), w: ins.signature.w, h: ins.signature.h, ext: 'png' }; else delete ins.signature;
+  return ins;
+}
 
 /* ---------- company logo and report colour ---------- */
 const REPORT_COLORS = [{ id: '', label: 'Default' }, { id: '16706A', label: 'Teal' }, { id: '1F3550', label: 'Navy' }, { id: '2C5D8A', label: 'Blue' }, { id: '2E2B28', label: 'Charcoal' }, { id: 'A32020', label: 'Red' }, { id: 'B35C00', label: 'Orange' }];

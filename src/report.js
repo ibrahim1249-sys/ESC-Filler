@@ -121,6 +121,9 @@
       ['Stage of construction', (v.stage || []).join(', '), 'Attendees', v.attendees],
     ];
     if (pk.recordNotified) cd.push(['Notified of deficiencies', v.notifiedWho, 'Notified when / how', v.notifiedWhen]);
+    const nDef = (r.items || []).filter(i => i.condition !== 'ok').length, nUrg = (r.items || []).filter(i => i.condition !== 'ok' && i.priority === 'urgent').length;
+    const nOpen = (r.previous || []).filter(x => x.status !== 'Fixed' && x.status !== 'No longer applicable').length;
+    cd.unshift(['Overall assessment', v.closing || '', 'Deficiencies', `${nDef} new${nUrg ? ` (${nUrg} urgent)` : ''}, ${nOpen} carried forward open`]);
     kv(cd);
 
     sec(`INSPECTION CHECKLIST (${ck.name})`);
@@ -197,7 +200,7 @@
     const sw = [3600, 3600, 3600, 3600];
     tbl(sw, [[
       CP([PP('Inspected by', { bold: true }), PP(ins.name), PP([ins.title, ins.credentials].filter(Boolean).join(', '), { size: 16 })]),
-      CP([PP('Signature', { bold: true }), PP('\n\n')]),
+      CP([PP('Signature', { bold: true }), ins.signature && ins.signature.bytes ? IMG(ins.signature, 3000, 640, { align: 'left' }) : PP('\n\n')]),
       CP([PP(pk.requireProfessional ? 'Reviewed by (P.Eng / CPESC)' : 'Reviewed by', { bold: true }), PP(s.professional || '')]),
       CP([PP('Signature / stamp', { bold: true }), PP('\n\n')])
     ]]);
