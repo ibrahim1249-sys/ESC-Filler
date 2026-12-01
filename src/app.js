@@ -1,5 +1,5 @@
 /* ESC Filler v2 app */
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 const DEFAULT_SCRIPT_URL = "";
 const PHOTO_LONG_SIDE = 1280, PHOTO_QUALITY = 0.72;
 // Made-up sample sites so a new user (or an app reviewer) can try the app straight away.
@@ -95,7 +95,32 @@ async function photoURL(id) {
 
 /* ---------- photos ---------- */
 function loadImgEl(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file); const img = new Image(); img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(u), 1000); }; img.onerror = () => rej(new Error('Could not read that image')); img.src = u; }); }
+// Date the photo was taken, from the JPEG's EXIF data (DateTimeOriginal), or null.
+async function exifTaken(file) {
+  try {
+    const buf = new DataView(await file.slice(0, 196608).arrayBuffer());
+    if (buf.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 4 < buf.byteLength) {
+      const marker = buf.getUint16(off), len = buf.getUint16(off + 2);
+      if (marker === 0xFFE1 && buf.getUint32(off + 4) === 0x45786966) {
+        const t = off + 10, le = buf.getUint16(t) === 0x4949;
+        const u16 = o => buf.getUint16(t + o, le), u32 = o => buf.getUint32(t + o, le);
+        const readIfd = (o, want) => { const n = u16(o); for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; if (u16(e) === want) return e; } return -1; };
+        const ifd0 = u32(4); const ptr = readIfd(ifd0, 0x8769); if (ptr < 0) return null;
+        const exif = u32(ptr + 8); const e = readIfd(exif, 0x9003); if (e < 0) return null;
+        const vo = u32(e + 8); let s = ''; for (let i = 0; i < 19; i++) s += String.fromCharCode(buf.getUint8(t + vo + i));
+        const m = s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/); if (!m) return null;
+        const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); return isNaN(d) ? null : d.getTime();
+      }
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      off += 2 + len;
+    }
+  } catch (e) { }
+  return null;
+}
 async function shrink(file) {
+  const taken = await exifTaken(file);
   let src, w, h;
   try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); w = src.width; h = src.height; }
   catch { src = await loadImgEl(file); w = src.naturalWidth; h = src.naturalHeight; }
@@ -104,7 +129,7 @@ async function shrink(file) {
   const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); ctx.drawImage(src, 0, 0, cw, ch);
   if (src.close) src.close();
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', PHOTO_QUALITY)); c.width = c.height = 0;
-  const rec = { id: uid(), bytes: await blob.arrayBuffer(), w: cw, h: ch, at: Date.now() };
+  const rec = { id: uid(), bytes: await blob.arrayBuffer(), w: cw, h: ch, at: Date.now(), taken: taken || (Date.now() - file.lastModified < 600000 ? Date.now() : file.lastModified || null) };
   await safe(DB.putPhoto(rec)); return rec.id;
 }
 let photoHandler = null;   // function(ids) for the screen that asked for a photo
@@ -752,7 +777,7 @@ $('followSave').onclick = async () => {
 };
 
 /* ---------- build reports ---------- */
-async function photoForReport(pid) { const p = await getPhoto(pid); return p ? { bytes: new Uint8Array(p.bytes), w: p.w, h: p.h } : null; }
+async function photoForReport(pid) { const p = await getPhoto(pid); return p ? { bytes: new Uint8Array(p.bytes), w: p.w, h: p.h, taken: p.taken || null } : null; }
 async function reportFor(s) {
   const v = trip.visits[s.id];
   const items = [];

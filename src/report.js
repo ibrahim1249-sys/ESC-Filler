@@ -70,6 +70,9 @@
   const RUN = (text, o = {}) => ({ text: text == null ? '' : String(text), bold: !!o.bold, italic: !!o.italic, color: o.color, size: o.size });
   const PP = (text, o = {}, po = {}) => ({ runs: [RUN(text, o)], align: po.align || o.align, before: po.before, after: po.after });
   const IMG = (photo, maxW, maxH, o = {}) => (photo && photo.bytes ? { img: photo, maxW, maxH, align: o.align || 'center', after: o.after } : null);
+  const stamp = t => { const d = new Date(t); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  // photo plus a small "Taken ..." caption when the time is known
+  const PHOTO = (photo, maxW, maxH) => photo && photo.bytes ? [IMG(photo, maxW, maxH, { after: photo.taken ? 0 : 40 }), photo.taken ? PP('Taken ' + stamp(photo.taken), { size: 13, color: '666666' }, { align: 'center', after: 60 }) : null] : [];
   const C = (text, o = {}) => ({ paras: [PP(text, o)], fill: o.fill, span: o.span, valign: o.valign });
   const CP = (paras, o = {}) => ({ paras: paras.filter(Boolean), fill: o.fill, span: o.span, valign: o.valign });
 
@@ -152,7 +155,7 @@
       tbl(ew, r.previous.map(pd => [C(pd.ref), C(pd.controlName), C(pd.location), C(fmtDate(pd.found)),
         C(pd.status, { bold: true, fill: /open|partly|not checked/i.test(pd.status) ? RED : undefined }),
         C(fmtDate(pd.corrected) + (pd.verifiedBy ? `\n(${pd.verifiedBy})` : '')), C(pd.note),
-        pd.afterPhoto ? CP([IMG(pd.afterPhoto, ew[7] - 200, 2200)]) : C(pd.status === 'Fixed' ? '' : 'Not re-photographed', { italic: true, color: '777777' })
+        pd.afterPhoto ? CP(PHOTO(pd.afterPhoto, ew[7] - 200, 2200)) : C(pd.status === 'Fixed' ? '' : 'Not re-photographed', { italic: true, color: '777777' })
       ]), ['Item', 'Control', 'Location', 'Found', 'Status', 'Date corrected', 'Notes', 'Current photo'].map(t => C(t, { bold: true, fill: SHADE })));
     }
 
@@ -165,7 +168,7 @@
       const c = P.control(it.control), cond = P.condition(it.condition);
       const pri = (P.PRIORITIES.find(x => x.id === it.priority) || {}).label || '';
       const isDef = it.condition !== 'ok';
-      const photos = (it.photos || []).map(ph => IMG(ph, fw[2] - 200, 2600, { after: 40 })).filter(Boolean);
+      const photos = (it.photos || []).flatMap(ph => PHOTO(ph, fw[2] - 200, 2600)).filter(Boolean);
       frows.push([
         C(it.ref, { bold: true }),
         CP([PP(it.control === 'other' ? (it.otherName || 'Other') : c.name, { bold: true }), PP(it.location || '')]),
