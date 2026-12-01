@@ -1,0 +1,71 @@
+# Codemagic builds for the ESC Filler store apps.
+# Lives at the repo root. Codemagic reads it after you connect the GitHub repo.
+# Before the first iOS build, in Codemagic: Team/Personal settings > Integrations >
+# Developer Portal, add an App Store Connect API key and name it "ESC Filler ASC".
+workflows:
+  ios-testflight:
+    name: iOS build to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: ESC Filler ASC
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ca.escfiller.app
+      vars:
+        APP_STORE_APPLE_ID: 0   # replace with the app's Apple ID number from App Store Connect
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: 'ios-*'
+    scripts:
+      - name: Install
+        script: cd native && npm ci
+      - name: Copy the web app in
+        script: cd native && rm -rf www && mkdir -p www && cp -r ../v2/* www/
+      - name: Sync native project
+        script: cd native && npx cap sync ios
+      - name: Signing
+        script: xcode-project use-profiles
+      - name: Build number
+        script: |
+          cd native/ios/App
+          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0) + 1))
+      - name: Build
+        script: |
+          cd native/ios/App
+          xcode-project build-ipa --project App.xcodeproj --scheme App
+    artifacts:
+      - native/ios/App/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-play:
+    name: Android build
+    max_build_duration: 45
+    instance_type: linux_x2
+    environment:
+      node: 24
+      java: 21
+      android_signing:
+        - esc_filler_upload_key   # add in Codemagic: Code signing identities > Android keystores
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: 'android-*'
+    scripts:
+      - name: Install
+        script: cd native && npm ci
+      - name: Copy the web app in
+        script: cd native && rm -rf www && mkdir -p www && cp -r ../v2/* www/
+      - name: Sync native project
+        script: cd native && npx cap sync android
+      - name: Build app bundle
+        script: cd native/android && ./gradlew bundleRelease
+    artifacts:
+      - native/android/app/build/outputs/bundle/release/*.aab

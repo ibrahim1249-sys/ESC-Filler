@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4F8A12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ESC Filler">
+<title>ESC Filler v2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#ECEEEA; --surface:#FFFFFF; --ink:#1C2623; --muted:#56615C; --line:#CBD2CD;
+  --teal:#4F8A12; --teal-dark:#3A680B; --teal-soft:#E3EFD2; --on-teal:#FFFFFF; --teal-ink:#3F6A08;
+  --paint:#2F8FD8; --paint-dark:#1F6DAA; --paint-soft:#DCEBFA; --on-paint:#FFFFFF; --danger:#B42318;
+  --body:"Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --display:"Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--paint);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px}
+.screen{min-height:100vh;padding-bottom:150px}
+.bar{position:sticky;top:0;z-index:5;background:var(--teal);color:var(--on-teal);padding:calc(env(safe-area-inset-top) + 10px) 0 10px}
+.bar .wrap{display:flex;align-items:center;gap:10px;min-height:40px}
+.bar h1{font-family:var(--display);font-weight:600;font-size:22px;margin:0;flex:1;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{background:transparent;border:1.5px solid currentColor;color:var(--on-teal);border-radius:8px;padding:6px 12px;font-weight:500;min-height:40px}
+.bar button.back{border:none;padding-left:0;font-size:17px}
+h2{font-family:var(--display);font-weight:600;font-size:26px;line-height:1.15;margin:22px 0 6px}
+h3{font-family:var(--display);font-weight:600;font-size:20px;margin:26px 0 4px}
+p{margin:0 0 10px}
+.muted{color:var(--muted)} .small{font-size:15px}
+label.field,.field{display:block;margin:16px 0 0}
+.lbl{display:block;font-weight:600;margin-bottom:6px}
+.req::after{content:" *";color:var(--paint-dark)}
+.hint{display:block;font-size:14px;color:var(--muted);margin-top:4px}
+input[type=text],input[type=email],input[type=date],input[type=time],input[type=url],input[type=tel],input[type=number],textarea,select{width:100%;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:12px;min-height:50px}
+textarea{min-height:90px;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px var(--teal-soft)}
+.row{display:flex;gap:8px;align-items:stretch}
+.row > *{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;min-height:42px;font-weight:500;font-size:16px;text-align:left}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
+.chip.warn[aria-pressed=true]{background:var(--paint);border-color:var(--paint);color:var(--on-paint)}
+.chips.big .chip{flex:1;border-radius:var(--r);min-height:50px;text-align:center}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:var(--r);border:1.5px solid var(--teal);background:var(--teal);color:var(--on-teal);font-weight:600;min-height:52px;padding:10px 16px;font-size:17px}
+.btn:active{background:var(--teal-dark)}
+.btn.ghost{background:var(--surface);color:var(--teal-ink)}
+.btn.paint{background:var(--paint);border-color:var(--paint);color:var(--on-paint);font-family:var(--display);font-size:22px}
+.btn.danger{background:transparent;border-color:transparent;color:var(--danger);font-weight:500;min-height:46px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.inline{width:auto;min-height:44px;font-size:16px;display:inline-flex}
+.stack > * + *{margin-top:10px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(236,238,234,.96);border-top:1px solid var(--line);padding:10px 0 calc(env(safe-area-inset-bottom) + 10px);backdrop-filter:blur(6px)}
+.dock .wrap{display:flex;gap:10px}
+.dock .btn.paint{flex:1.6} .dock .btn.ghost{flex:1}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:10px}
+.strip .date{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.05}
+.strip dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px}
+.strip dt{color:var(--muted)} .strip dd{margin:0}
+.banner{border-radius:var(--r);padding:12px 14px;margin-top:12px;font-weight:500}
+.banner.rain{background:var(--paint-soft);color:#7A2E03;border:1px solid #F2B48F}
+.banner.ok{background:var(--teal-soft);color:var(--teal-dark)}
+.banner.info{background:var(--surface);border:1px solid var(--line)}
+.site{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:8px;min-height:66px}
+.site .jobno{font-family:var(--display);font-weight:700;font-size:28px;min-width:80px;line-height:1;font-variant-numeric:tabular-nums}
+.site .name{flex:1;font-weight:500;line-height:1.25}
+.site .name small{display:block;color:var(--muted);font-weight:400;font-size:14px}
+.pill{font-size:13px;font-weight:600;color:var(--teal-dark);background:var(--teal-soft);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pill.warn{color:#7A2E03;background:var(--paint-soft)}
+.pill.grey{color:var(--muted);background:#E6E9E7}
+.entry{display:flex;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;margin-top:8px}
+.entry img,.thumb{width:68px;height:68px;object-fit:cover;border-radius:6px;background:var(--line);flex:none}
+.entry .t{flex:1;min-width:0}
+.entry .t strong{display:block;font-weight:600}
+.entry .t span{display:block;font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photos .ph{position:relative}
+.photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block}
+.photos .x{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:50%;border:none;background:var(--ink);color:#fff;font-size:16px;line-height:1}
+.q{border-top:1px solid var(--line);padding:12px 0}
+.q:first-of-type{border-top:none}
+.q .qt{font-weight:500}
+.q .chips .chip{min-width:72px;text-align:center}
+.q.flag .qt{color:#7A2E03}
+.sec-head{display:flex;align-items:baseline;gap:8px;margin-top:28px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.sec-head h3{margin:0;flex:1}
+.status{margin-top:12px;padding:12px 14px;border-radius:var(--r);font-weight:500}
+.status.ok{background:var(--teal-soft);color:var(--teal-dark)}
+.status.err{background:#FDE7E4;color:#8C1D12}
+.status.info{background:var(--surface);border:1px solid var(--line)}
+.files{list-style:none;padding:0;margin:8px 0 0;font-size:15px}
+.files li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.files li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.check{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-top:8px;min-height:58px}
+.check input{width:24px;height:24px;accent-color:var(--teal);flex:none}
+.check .jobno{font-family:var(--display);font-weight:700;font-size:22px;min-width:66px}
+.check .name{flex:1;font-size:15px;line-height:1.25}
+details{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+summary{font-weight:600;cursor:pointer;min-height:30px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:20;max-width:90vw;font-size:15px}
+.overlay{position:fixed;inset:0;background:rgba(28,38,35,.55);z-index:30;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:19px;text-align:center;padding:20px}
+.err-text{color:var(--danger);font-weight:500;margin-top:10px}
+.missing{background:var(--paint-soft);border:1px solid #F2B48F;border-radius:var(--r);padding:10px 14px;margin-top:12px;font-size:15px;color:#7A2E03}
+.packbox{font-size:15px}
+.packbox dt{font-weight:600;margin-top:6px}
+.packbox dd{margin:0}
+select{appearance:auto}
+.grp{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
+</style>
+</head>
+<body>
+<input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+<input id="galInput" type="file" accept="image/*" multiple hidden>
+<input id="importInput" type="file" accept=".json,application/json" hidden>
+
+<!-- SETUP -->
+<section class="screen" data-screen="setup" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="setupBack">‹ Back</button><h1>Setup</h1></div></header>
+  <div class="wrap">
+    <div class="card" id="welcome" hidden style="margin-top:14px">
+      <strong>Welcome to ESC Filler</strong>
+      <ol class="small" style="margin:6px 0 0;padding-left:20px">
+        <li>Enter your name and credentials, and your company for the report header.</li>
+        <li>Add your sites and pick each site's municipality. The app applies that municipality's rules.</li>
+        <li>On site: tap the site, answer the checklist, photo each control, tap what's wrong. Send when done.</li>
+      </ol>
+      <p class="small muted" style="margin:6px 0 0">Everything stays on this phone. Nothing is uploaded except the email you send.</p>
+    </div>
+    <div class="card" id="cloudCard" hidden style="margin-top:14px">
+      <div class="sec-head" style="margin:0"><strong>Team and cloud sync</strong><span class="pill" id="cloudPill"></span></div>
+      <p class="small muted" id="cloudStatus" style="margin:6px 0 10px"></p>
+      <button class="btn ghost" id="cloudOpen" type="button">Sign in</button>
+    </div>
+    <p class="muted small" style="margin-top:14px" id="setupSavedNote">This is saved on this phone. Use "Share setup" to copy it to a coworker's phone.</p>
+    <h3>You (the inspector)</h3>
+    <label class="field"><span class="lbl req">Name</span><input type="text" id="sName" autocomplete="name"></label>
+    <div class="row">
+      <label class="field"><span class="lbl">Title</span><input type="text" id="sTitle" placeholder="e.g. EIT, Technologist"></label>
+      <label class="field"><span class="lbl">Credentials</span><input type="text" id="sCred" placeholder="e.g. CISEC, CPESC"></label>
+    </div>
+    <span class="hint">Calgary requires the inspector's title and credentials on every report. Leave blank if none.</span>
+    <h3>Company (top of the report)</h3>
+    <label class="field"><span class="lbl">Company name</span><input type="text" id="sCo"></label>
+    <label class="field"><span class="lbl">Address</span><input type="text" id="sCoAddr"></label>
+    <label class="field"><span class="lbl">Phone</span><input type="tel" id="sCoPhone"></label>
+    <h3>Sending</h3>
+    <label class="field"><span class="lbl">Send reports to</span><input type="email" id="sTo" inputmode="email" placeholder="name@company.com"><span class="hint">Separate more than one address with a comma.</span></label>
+    <label class="field"><span class="lbl">CC (optional)</span><input type="email" id="sCc" inputmode="email" placeholder="e.g. your manager"></label>
+    <label class="field"><span class="lbl">Email service link (optional)</span><input type="url" id="sScript" placeholder="https://script.google.com/macros/s/…/exec"><span class="hint">Your Google Apps Script link. Without it, the phone's share menu is used.</span></label>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="sPdf"><span class="name">Also send PDF copies (needs email script v2)</span></label>
+    <label class="check"><input type="checkbox" id="sDrive"><span class="name">File reports in Google Drive by site (needs email script v2)</span></label>
+    <p class="hint"><a href="email-script-v2.gs" target="_blank" rel="noopener">Email script v2</a> with setup steps at the top. Works with the current link once you redeploy it.</p>
+    <div class="sec-head"><h3>Sites</h3><span class="small muted" id="siteCount"></span></div>
+    <div id="setupSites"></div>
+    <div class="stack" style="margin-top:12px">
+      <button class="btn ghost" id="addSite">+ Add a site</button>
+      <button class="btn ghost" id="loadV1" hidden>Add sample sites to try it</button>
+    </div>
+    <details>
+      <summary>Share, import and backup</summary>
+      <div class="stack" style="margin-top:10px">
+        <button class="btn ghost" id="exportSetup">Share setup (sites and company)</button>
+        <button class="btn ghost" id="importSetup">Import setup from a file</button>
+        <button class="btn ghost" id="backupAll">Back up everything (incl. deficiency log)</button>
+      </div>
+      <p class="hint">The deficiency log lives on this phone. Back it up now and then.</p>
+    </details>
+    <p class="err-text" id="setupErr" hidden></p>
+    <p class="hint" style="margin-top:22px">ESC Filler <span id="appVersion"></span>. A reporting tool: the inspector named on each report is responsible for its content. <a href="https://ibrahim1249-sys.github.io/ESC-Filler/site/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://ibrahim1249-sys.github.io/ESC-Filler/site/terms.html" target="_blank" rel="noopener">Terms</a></p>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="setupSave">Save</button></div></div>
+</section>
+
+<!-- ACCOUNT / TEAM -->
+<section class="screen" data-screen="account" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="acctBack">‹ Back</button><h1>Team and sync</h1></div></header>
+  <div class="wrap" style="padding-bottom:40px">
+    <!-- signed out -->
+    <div id="acctSignedOut" hidden>
+      <p class="small" style="margin-top:14px">Sign in to back up your work, use it on more than one phone, and share sites and the deficiency log with your team. Without signing in, everything stays on this phone.</p>
+      <div id="acctEmailStep">
+        <label class="field"><span class="lbl">Your work email</span><input type="email" id="acctEmail" inputmode="email" autocomplete="email" placeholder="name@company.com"></label>
+        <button class="btn" id="acctSend" type="button" style="margin-top:10px">Email me a sign-in code</button>
+        <details style="margin-top:14px"><summary class="small">Sign in with a password instead</summary>
+          <label class="field"><span class="lbl">Password</span><input type="password" id="acctPw" autocomplete="current-password"></label>
+          <button class="btn ghost" id="acctPwGo" type="button" style="margin-top:8px">Sign in</button>
+          <p class="hint">For accounts your company admin set up with a password.</p>
+        </details>
+      </div>
+      <div id="acctCodeStep" hidden>
+        <p class="small" id="acctCodeSent"></p>
+        <label class="field"><span class="lbl">Code from the email</span><input type="text" id="acctCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+        <button class="btn" id="acctVerify" type="button" style="margin-top:10px">Sign in</button>
+        <button class="btn ghost" id="acctRestart" type="button" style="margin-top:8px">Use a different email</button>
+      </div>
+    </div>
+    <!-- signed in, no company -->
+    <div id="acctNoCompany" hidden>
+      <p class="small" style="margin-top:14px" id="acctWho"></p>
+      <div id="acctInvites"></div>
+      <h3>Start a company account</h3>
+      <p class="small muted">For the person setting up the team. Your sites, deficiency log and company details on this phone are uploaded as the company's starting data.</p>
+      <label class="field"><span class="lbl">Company name</span><input type="text" id="acctCoName"></label>
+      <button class="btn" id="acctCreate" type="button" style="margin-top:10px">Create company</button>
+      <p class="small muted" style="margin-top:14px">Joining a coworker's company? Ask them to invite this email address, then come back here.</p>
+      <button class="btn ghost" id="acctRefresh" type="button">Check for invites</button>
+    </div>
+    <!-- signed in with company -->
+    <div id="acctCompany" hidden>
+      <div class="card" style="margin-top:14px">
+        <strong id="acctCoTitle"></strong>
+        <p class="small muted" id="acctRole" style="margin:4px 0 8px"></p>
+        <p class="small" id="acctSyncStatus" style="margin:0 0 10px"></p>
+        <button class="btn ghost" id="acctSyncNow" type="button">Sync now</button>
+      </div>
+      <div class="sec-head"><h3>Team</h3><span class="small muted" id="acctCount"></span></div>
+      <div id="acctMembers"></div>
+      <div id="acctAdmin" hidden>
+        <h3>Invite someone</h3>
+        <label class="field"><span class="lbl">Their email</span><input type="email" id="acctInvEmail" inputmode="email" placeholder="coworker@company.com"></label>
+        <div class="chips" id="acctInvRole" style="margin-top:8px"></div>
+        <button class="btn" id="acctInvite" type="button" style="margin-top:10px">Invite</button>
+        <div id="acctPending"></div>
+      </div>
+      <h3>Your account</h3>
+      <div class="stack">
+        <button class="btn ghost" id="acctSignOut" type="button">Sign out of this phone</button>
+        <button class="btn ghost" id="acctLeave" type="button">Leave this company</button>
+      </div>
+    </div>
+    <div id="acctDanger" hidden>
+      <details style="margin-top:22px">
+        <summary>Delete my account</summary>
+        <p class="small">This permanently deletes your sign-in. If you are the only member of a company, that company's cloud data and photos are deleted too. What's on this phone stays until you delete the app.</p>
+        <label class="field"><span class="lbl">Type DELETE to confirm</span><input type="text" id="acctDelConfirm" autocomplete="off"></label>
+        <button class="btn danger" id="acctDelete" type="button" style="margin-top:10px">Delete my account</button>
+      </details>
+    </div>
+    <p class="err-text" id="acctErr" hidden></p>
+  </div>
+</section>
+
+<!-- SITE EDITOR -->
+<section class="screen" data-screen="siteEdit" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="siteEditBack">‹ Back</button><h1 id="siteEditTitle">Site</h1></div></header>
+  <div class="wrap">
+    <div class="row">
+      <label class="field" style="flex:.8"><span class="lbl req">Job no.</span><input type="text" id="eJob" inputmode="numeric"></label>
+      <label class="field" style="flex:2"><span class="lbl req">Project name</span><input type="text" id="eName"></label>
+    </div>
+    <label class="field"><span class="lbl">Site address or location</span><input type="text" id="eAddr"></label>
+    <label class="field"><span class="lbl req">Municipality rules</span><select id="ePack"></select>
+      <span class="hint" id="ePackHint"></span></label>
+    <div class="field"><span class="lbl">Weather location</span>
+      <div class="row"><input type="text" id="eTown" placeholder="Town or nearest community"><button class="btn ghost inline" id="eFind" type="button" style="flex:none">Find</button></div>
+      <div class="chips" id="eTownResults"></div>
+      <span class="hint" id="eCoords">Not set. Weather won't fill in for this site.</span>
+      <button class="chip" id="eGps" type="button" style="margin-top:8px">Use this phone's location</button>
+    </div>
+    <h3>Project details</h3>
+    <p class="hint">Fields marked with ▲ are required by this site's municipality.</p>
+    <label class="field"><span class="lbl" data-f="owner">Owner / developer</span><input type="text" id="eOwner"></label>
+    <label class="field"><span class="lbl">Contractor responsible for ESC</span><input type="text" id="eContractor"></label>
+    <label class="field"><span class="lbl" data-f="escConsultant">ESC consultant</span><input type="text" id="eConsultant"></label>
+    <label class="field"><span class="lbl" data-f="professional">Responsible ESC professional (P.Eng / CPESC)</span><input type="text" id="eProf" placeholder="Name, designation"></label>
+    <label class="field"><span class="lbl" data-f="fileNo">Municipal file no.</span><input type="text" id="eFile"></label>
+    <label class="field"><span class="lbl" data-f="drawings">ESC drawing(s) followed</span><input type="text" id="eDrawings" placeholder="e.g. ESC-1 to ESC-4, Rev 2"></label>
+    <div class="row">
+      <label class="field"><span class="lbl" data-f="projectStart">Project start</span><input type="date" id="eStart"></label>
+      <label class="field"><span class="lbl" data-f="projectEnd">Estimated end</span><input type="date" id="eEnd"></label>
+    </div>
+    <label class="check" style="margin-top:16px"><input type="checkbox" id="eWater"><span class="name">Record water samples (turbidity, pH) at this site</span></label>
+    <details id="ePackDetails"><summary>What this municipality requires</summary><dl class="packbox" id="ePackBox"></dl></details>
+    <p class="err-text" id="siteErr" hidden></p>
+    <div style="margin-top:18px"><button class="btn danger" id="eDelete">Remove this site</button></div>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="siteSave">Save site</button></div></div>
+</section>
+
+<!-- START -->
+<section class="screen" data-screen="start" hidden>
+  <header class="bar"><div class="wrap"><h1>ESC Filler</h1><button id="startSetup">Setup</button></div></header>
+  <div class="wrap">
+    <h2>New inspection trip</h2>
+    <p class="muted">Pick the date, then the sites. Weather fills in for each site.</p>
+    <label class="field"><span class="lbl">Date</span><input type="date" id="tDate"></label>
+    <div id="startTips"></div>
+    <div id="startBanners"></div>
+    <details>
+      <summary>How it works</summary>
+      <ol class="small" style="margin:8px 0 0;padding-left:20px">
+        <li>Start a trip. Weather and rain totals fill in for each site.</li>
+        <li>Tap a site: pick the reason, check last time's items, answer the checklist.</li>
+        <li>Photo each control and tap its condition and what's wrong. The wording is drafted for you.</li>
+        <li>Finish: a Word report per site and a running Excel log go out by email.</li>
+        <li>Close the trip. Open deficiencies come back at the next visit until fixed.</li>
+      </ol>
+    </details>
+    <p class="err-text" id="startErr" hidden></p>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="startGo">Start trip</button></div></div>
+</section>
+
+<!-- HOME -->
+<section class="screen" data-screen="home" hidden>
+  <header class="bar"><div class="wrap"><h1>ESC Filler</h1><button id="homeSetup">Setup</button><button id="homeFinish">Finish</button></div></header>
+  <div class="wrap">
+    <div class="card strip"><div class="date" id="hDate"></div><dl><dt>Inspector</dt><dd id="hName"></dd></dl></div>
+    <div id="homeTips"></div>
+    <div id="homeBanners"></div>
+    <div id="homeSites"></div>
+    <div style="margin-top:22px"><button class="btn ghost" id="homeFinish2">Finish and send reports</button></div>
+  </div>
+  <div class="dock"><div class="wrap">
+    <button class="btn paint" id="takePhoto">Take photo</button>
+    <button class="btn ghost" id="pickPhoto">Gallery</button>
+  </div></div>
+</section>
+
+<!-- SITE PICKER (after quick photo) -->
+<section class="screen" data-screen="picker" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="pickerBack">‹ Back</button><h1>Which site?</h1></div></header>
+  <div class="wrap"><div class="card" style="padding:0;overflow:hidden;background:#26302C;text-align:center"><img id="pickerImg" alt="" style="max-width:100%;max-height:220px"></div><div id="pickerSites"></div></div>
+</section>
+
+<!-- VISIT -->
+<section class="screen" data-screen="visit" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="visitBack">‹ Sites</button><h1 id="vTitle">Site</h1></div></header>
+  <div class="wrap">
+    <div id="vRain"></div>
+    <div id="vMissing"></div>
+
+    <div class="sec-head"><h3>1. Visit</h3></div>
+    <div class="field"><span class="lbl">Reason for inspection</span><div class="chips" id="vReason"></div></div>
+    <div class="row">
+      <label class="field"><span class="lbl">Arrived</span><input type="time" id="vIn"></label>
+      <label class="field"><span class="lbl">Left</span><input type="time" id="vOut"></label>
+    </div>
+    <label class="field"><span class="lbl">Weather</span><textarea id="vWeather" rows="2"></textarea>
+      <span class="hint" id="vWeatherHint"></span></label>
+    <div class="chips"><button class="chip" id="vWeatherRefresh" type="button">Refresh weather</button></div>
+    <div class="field"><span class="lbl">Ground</span><div class="chips" id="vGround"></div></div>
+    <div class="field"><span class="lbl">Stage of construction (tap all that apply)</span><div class="chips" id="vStage"></div></div>
+    <div class="field"><span class="lbl">Site status</span><div class="chips" id="vStatus"></div></div>
+    <label class="field"><span class="lbl">Attendees</span><input type="text" id="vAttend" placeholder="e.g. Site super J. Smith"></label>
+    <div id="vNotifiedWrap" hidden>
+      <label class="field"><span class="lbl">Who was notified of deficiencies</span><input type="text" id="vNotWho"></label>
+      <label class="field"><span class="lbl">When and how</span><input type="text" id="vNotWhen" placeholder="e.g. On site 10:15, verbal + email"></label>
+    </div>
+
+    <div class="sec-head"><h3>2. Last time's items</h3><span class="small muted" id="vPrevCount"></span></div>
+    <div id="vPrev"></div>
+
+    <div class="sec-head"><h3>3. Checklist</h3><span class="small muted" id="vCkName"></span></div>
+    <div class="chips"><button class="chip" id="vCkAllYes" type="button">Answer the rest as "no problem"</button></div>
+    <div id="vChecklist"></div>
+
+    <div id="vWaterWrap" hidden>
+      <div class="sec-head"><h3>Water quality</h3><span class="small muted" id="vWaterCount"></span></div>
+      <p class="hint" id="vWaterHint"></p>
+      <div id="vWater"></div>
+      <div class="chips"><button class="chip" id="vWaterAdd" type="button">+ Add sample</button><button class="chip" id="vNoDischarge" type="button">No discharge today</button></div>
+    </div>
+
+    <div class="sec-head"><h3>4. Controls</h3><span class="small muted" id="vItemCount"></span></div>
+    <p class="hint" id="vAllCtlHint"></p>
+    <div id="vLast" hidden><div class="grp">Controls from last visit, tap to inspect</div><div class="chips" id="vLastChips"></div></div>
+    <div id="vItems"></div>
+    <div class="stack" style="margin-top:10px">
+      <button class="btn paint" id="vAddPhoto">Photo a control</button>
+      <button class="btn ghost" id="vAddNoPhoto">Add without photo</button>
+    </div>
+
+    <div class="sec-head"><h3>5. Summary</h3></div>
+    <div class="field"><span class="lbl">Overall</span><div class="chips" id="vClosing"></div><span class="hint" id="vClosingHint"></span></div>
+    <label class="field"><span class="lbl">Summary notes (optional)</span><textarea id="vClosingNote" rows="2"></textarea></label>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="visitDone">Done with this site</button></div></div>
+</section>
+
+<!-- ITEM -->
+<section class="screen" data-screen="item" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="itemBack">‹ Back</button><h1 id="iTitle">Control</h1></div></header>
+  <div class="wrap">
+    <div class="photos" id="iPhotos"></div>
+    <div class="chips"><button class="chip" id="iAddPhoto" type="button">+ Photo</button><button class="chip" id="iAddGal" type="button">+ From gallery</button></div>
+    <p class="queue small" id="iQueue" hidden style="color:var(--paint-dark);font-weight:600;margin-top:8px"></p>
+    <div class="field"><span class="lbl req">Control type</span><div id="iControl"></div>
+      <input type="text" id="iOther" placeholder="Name of the control" style="margin-top:8px" hidden></div>
+    <label class="field"><span class="lbl req">Location</span><input type="text" id="iLoc" placeholder="e.g. Lot 14 rear swale, CB-3 Main St, STA 0+120"></label>
+    <div class="chips" id="iLocRecent"></div>
+    <div class="field"><span class="lbl req">Condition</span><div class="chips" id="iCond"></div></div>
+    <div class="field" id="iIssuesWrap"><span class="lbl">What's wrong (tap all that apply)</span><div class="chips" id="iIssues"></div></div>
+    <div class="field" id="iOffWrap"><span class="lbl">Has sediment left the site?</span><div class="chips" id="iOff"></div></div>
+    <label class="field"><span class="lbl">Observations</span><textarea id="iDesc" rows="3"></textarea><span class="hint">Drafted from your taps. Edit freely; it stops auto-updating once you type.</span></label>
+    <div id="iDefWrap">
+      <label class="field"><span class="lbl">Requirement / corrective action</span><textarea id="iAct" rows="2"></textarea><span class="hint">Describe what's needed, not a specific design fix (unless you're the designer).</span></label>
+      <div class="field"><span class="lbl">Priority</span><div class="chips" id="iPri"></div></div>
+      <div class="row">
+        <label class="field"><span class="lbl">Due</span><input type="date" id="iDue"></label>
+        <label class="field"><span class="lbl">Responsible</span><input type="text" id="iResp"></label>
+      </div>
+      <span class="hint" id="iDueHint"></span>
+    </div>
+    <label class="field"><span class="lbl">Extra note (optional)</span><input type="text" id="iNote"></label>
+    <details id="iTrig" hidden><summary>Maintenance trigger for this municipality</summary><p class="small" id="iTrigText" style="margin-top:8px"></p></details>
+    <p class="err-text" id="itemErr" hidden></p>
+    <div style="margin-top:18px"><button class="btn danger" id="iDelete" hidden>Delete this control</button></div>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="itemSave">Save</button></div></div>
+</section>
+
+<!-- FOLLOW-UP of a previous item -->
+<section class="screen" data-screen="follow" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="followBack">‹ Back</button><h1>Previous item</h1></div></header>
+  <div class="wrap">
+    <div class="card" id="fInfo"></div>
+    <div class="field"><span class="lbl">Status now</span><div class="chips big" id="fStatus"></div></div>
+    <div class="field"><span class="lbl">Current photo</span><div class="photos" id="fPhoto"></div>
+      <div class="chips"><button class="chip" id="fAddPhoto" type="button">+ Photo</button><button class="chip" id="fAddGal" type="button">+ From gallery</button></div>
+      <span class="hint">An "after" photo is needed to mark an item Fixed.</span></div>
+    <label class="field"><span class="lbl">Note</span><input type="text" id="fNote"></label>
+    <p class="err-text" id="followErr" hidden></p>
+  </div>
+  <div class="dock"><div class="wrap"><button class="btn" id="followSave">Save</button></div></div>
+</section>
+
+<!-- FINISH -->
+<section class="screen" data-screen="finish" hidden>
+  <header class="bar"><div class="wrap"><button class="back" id="finishBack">‹ Back</button><h1>Send reports</h1></div></header>
+  <div class="wrap">
+    <h2>Reports to send</h2>
+    <div id="finishSites"></div>
+    <div id="finishMissing"></div>
+    <h3>Files</h3>
+    <ul class="files" id="fileList"></ul>
+    <p class="muted small" id="buildNote"></p>
+    <label class="field"><span class="lbl">Send to</span><input type="email" id="fTo" inputmode="email"></label>
+    <div class="stack" style="margin-top:14px">
+      <button class="btn" id="sendEmail" disabled>Send email</button>
+      <button class="btn ghost" id="shareFiles" disabled>Share to mail app</button>
+      <button class="btn ghost" id="downloadZip" disabled>Download files (.zip)</button>
+    </div>
+    <div class="status" id="sendStatus" hidden></div>
+    <div class="card" style="margin-top:26px">
+      <strong>When you're done sending</strong>
+      <p class="small muted" style="margin-top:4px">Close the trip to save today's deficiencies to the log. They'll show up as "Last time's items" at the next inspection.</p>
+      <button class="btn" id="closeTrip">Close trip and start fresh</button>
+    </div>
+  </div>
+</section>
+
+<div class="overlay" id="busy" hidden><span id="busyText">Working…</span></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>/*JSZIP*/</script>
+<script>/*PACKS*/</script>
+<script>/*REPORT*/</script>
+<script>/*SUPABASE*/</script>
+<script>/*CLOUD*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

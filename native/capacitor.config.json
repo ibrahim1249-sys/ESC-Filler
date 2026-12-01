@@ -1,0 +1,12 @@
+{
+  "appId": "ca.escfiller.app",
+  "appName": "ESC Filler",
+  "webDir": "www",
+  "backgroundColor": "#4F8A12",
+  "ios": { "contentInset": "never", "backgroundColor": "#4F8A12" },
+  "android": { "backgroundColor": "#4F8A12" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#4F8A12", "showSpinner": false },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#4F8A12", "overlaysWebView": false }
+  }
+}
