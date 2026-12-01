@@ -30,7 +30,8 @@ NOTHING FALLS THROUGH THE CRACKS
 • A running deficiency log in Excel.
 
 REPORTS READY TO SEND
-• A Word report for each site: project and inspector details, checklist, follow-up of earlier items, every control with photo, and a sign-off summary.
+• A PDF and/or Word report for each site: project and inspector details, checklist, follow-up of earlier items, every control with a time-stamped photo, and a signed summary.
+• Your company logo, report colour and signature on every report.
 • Email them straight from the field, with an optional copy to your manager.
 
 BUILT FOR TEAMS (OPTIONAL)
