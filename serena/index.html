@@ -56,11 +56,13 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .depth{background:var(--soft);border-radius:14px;padding:12px 14px;margin:0 0 14px}
 .depth b{color:var(--acc)}
 .card ul{margin:0;padding-left:20px}.card li{margin:6px 0}
-.alt{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.alt:empty{display:none}
+.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.days button{border-radius:16px;min-height:58px;display:grid;gap:3px;place-content:center;text-align:center}
+.days b{font:800 17px Archivo,sans-serif}.days small{font-weight:500;font-size:12px;opacity:.8}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;margin-top:14px}.plans h3{font-size:19px}
 .note{font-size:14px;color:var(--mute);margin-top:12px}
 .nav{display:flex;gap:8px;margin-top:16px}.nav button{flex:1}
-.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px;padding:0;list-style:none}
+.plan{display:grid;gap:10px;margin-top:10px;padding:0;list-style:none}
 .plan li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
 .plan li:hover{border-color:var(--acc)}
 .plan .n{font:800 26px/1 Archivo,sans-serif;color:var(--acc);grid-row:span 2}
@@ -74,8 +76,9 @@ section{margin-top:34px}
 </style></head><body>
 <div class="wrap">
   <h1>Serena's Workout Plan</h1>
-  <p class="sub">Full body, beginner friendly. Watch each move at the real tempo: lift for 2, hold for 1, lower for 3. Go all the way down and all the way up on every rep.</p>
-  <div class="chips" id="chips" role="tablist"></div>
+  <p class="sub">Two-day split: a Lower day and an Upper day. Alternate them with rest days, like Mon lower · Tue upper · Thu lower · Sat upper. Every rep: lift for 2, hold for 1, lower for 3, all the way down and all the way up.</p>
+  <div class="days" id="days"></div>
+  <div class="chips" id="chips"></div>
   <div class="grid">
     <div>
       <div class="stage" id="stage">
@@ -96,8 +99,7 @@ section{margin-top:34px}
       </div>
     </div>
     <div class="card">
-      <div class="alt" id="alt"></div>
-      <h2 id="cName"></h2>
+            <h2 id="cName"></h2>
       <div class="load"><div><b id="cSets"></b>sets × reps</div><div><b id="cLoad"></b>weight</div><div><b>~7 s</b>per rep</div></div>
       <h3 class="mh">Muscles worked</h3><div class="mus" id="cMus"></div>
       <div class="depth" id="cDepth"></div>
@@ -120,7 +122,7 @@ section{margin-top:34px}
 
   <section>
     <h2>The full plan</h2>
-    <ol class="plan" id="plan"></ol>
+    <div class="plans" id="plan"></div>
   </section>
 </div>
 
@@ -129,58 +131,94 @@ section{margin-top:34px}
 {
 const D=Math.PI/180;
 const UP=[['Lift',2,0,1],['Squeeze',1,1,1],['Lower slowly',3,1,0,1],['Reset',1,0,0]];
+const UPL=(l1,l2)=>[[l1,2,0,1],[l2,1,1,1],['Lower slowly',3,1,0,1],['Reset',1,0,0]];
 const EX=[
- {id:'squat',name:'Kettlebell goblet squat',short:'Goblet squat',load:'20 lb',mode:'stand',hold:'kb',cam:{yaw:62,y:.8,dist:3.7},
-  A:{lean:3,hf:0,s:0,ha:7,sf:44,sa:-16,ex:122},B:{lean:34,hf:108,s:34,ha:12,sf:44,sa:-16,ex:122},
+ {id:'bsquat',name:'Barbell back squat',short:'Squat',load:'Empty bar',mode:'stand',hold:'sq',cam:{yaw:62,y:.8,dist:3.7},
+  A:{lean:4,hf:0,s:0,ha:8,sf:-55,sa:72,ez:100},B:{lean:40,hf:108,s:34,ha:12,sf:-55,sa:72,ez:100},
   ph:[['Sit down slowly',3,0,1,1],['Hold at full depth',1,1,1],['Stand all the way up',2,1,0],['Reset',1,0,0]],
-  depth:'Sink until your hips are level with or just below your knees, then stand fully tall with hips locked out at the top.',
-  cues:['Hold the bell by the horns against your chest, elbows pointing down.','Feet a bit wider than hips, toes turned out slightly.','Sit back and down between your heels, knees tracking over your toes.','Chest up, heels planted the whole time.','Push the floor away to stand. Breathe out on the way up.'],
-  note:'If heels lift at the bottom, widen the stance a little rather than cutting depth.'},
- {id:'press',name:'Dumbbell overhead press',short:'Overhead press',load:'5 lb each',mode:'stand',hold:'x',cam:{yaw:28,y:1.1,dist:3.3},
-  A:{sf:12,sa:72,ez:100,ha:5},B:{sf:6,sa:170,ez:8,ha:5},
-  ph:[['Press up',2,0,1],['Lock out overhead',1,1,1],['Lower slowly',3,1,0,1],['Reset',1,0,0]],
-  depth:'Bring the dumbbells all the way down to shoulder height, then press until your arms are straight beside your ears.',
-  cues:['Start with dumbbells at your shoulders, palms forward.','Squeeze your stomach and glutes so your lower back doesn’t arch.','Press straight up, finishing with biceps by your ears.','Take a full 3 seconds back down to the shoulders.'],
-  note:'Sitting on a bench with a back rest is fine too. Same range.'},
+  depth:'Hips down to knee level or just below, then stand all the way up with hips locked out.',
+  cues:['Bar sits on the meaty part of the upper back, not the neck.','Hands just outside the shoulders, elbows pointing down.','Brace your stomach, then sit back and down between your heels.','Knees follow the toes; heels stay planted.','Drive up through the whole foot, chest and hips rising together.'],
+  note:'Squat inside a rack with the safety bars set just below her lowest point. If the 45 lb bar is too much at first, a lighter fixed barbell or the 20 lb goblet squat works until it isn’t.'},
+ {id:'bridge',name:'Glute bridge',short:'Glute bridge',load:'Bodyweight',mode:'bridge',props:['mat'],cam:{yaw:78,pitch:14,y:.3,dist:2.8},
+  A:{r:0,sf:4,sa:16},B:{r:27,sf:4,sa:16},ph:UPL('Drive hips up','Squeeze glutes'),
+  depth:'Lift until your body is a straight line from knees to shoulders, then lower until your butt lightly taps the floor.',
+  cues:['Lie on your back, knees bent, feet flat about a hand’s length from your butt.','Push through your heels and lift your hips.','Squeeze your glutes hard at the top, ribs down. Don’t arch the lower back.','Lower slowly and tap the floor before the next rep.'],
+  note:'When 15 reps feel easy, rest a dumbbell across her hips with a folded towel underneath. Later, shoulders on a bench turns it into a hip thrust.'},
+ {id:'ham',name:'Seated hamstring curl',short:'Hamstring curl',load:'Light stack',mode:'seat',root:[0,.6,0],footRel:1,props:['hamm'],cam:{yaw:-62,pitch:2,y:.7,dist:3.2},
+  A:{lean:-12,hf:90,kb:2,sf:20,sa:14,ex:30},B:{lean:-12,hf:90,kb:112,sf:20,sa:14,ex:30},ph:UPL('Curl heels under','Squeeze'),
+  depth:'Start with legs completely straight, then curl your heels as far under the seat as you can.',
+  cues:['Line up your knees with the machine’s pivot point.','Ankle pad just above your heels, thigh pad snug.','Curl your heels down and back under the seat.','Return slowly until your legs are fully straight. Don’t let the stack slam.'],
+  note:'Pick a weight where the last 2–3 reps are hard but still full range.'},
+ {id:'kick',name:'Cable glute kickback',short:'Kickback',load:'Light stack',mode:'stand',props:['kickm'],cam:{yaw:80,y:.8,dist:3.5},
+  A:{lean:32,hf:8,s:6,hfR:14,kbR:22,sf:62,sa:8,ex:12},B:{lean:32,hf:8,s:6,hfR:-38,kbR:10,sf:62,sa:8,ex:12},
+  ph:[['Kick back',2,0,1],['Squeeze glute',1,1,1],['Return slowly',3,1,0,1],['Reset',1,0,0]],
+  depth:'Start with the working leg slightly in front of you, then push it back until the glute is fully squeezed, without arching the lower back.',
+  cues:['Strap the cuff to your ankle and hold the machine for balance.','Lean forward slightly with a soft bend in the standing knee.','Push the heel back and up, squeezing the glute.','Hips stay square. Stop before the lower back arches.'],
+  note:'Sets and reps are per leg: finish all reps on one side, then switch.'},
+ {id:'legext',name:'Leg extension',short:'Leg extension',load:'Light stack',mode:'seat',root:[0,.6,0],footRel:1,props:['extm'],cam:{yaw:-62,pitch:4,y:.7,dist:3.2},
+  A:{lean:-6,hf:90,kb:98,sf:20,sa:14,ex:30},B:{lean:-6,hf:90,kb:2,sf:20,sa:14,ex:30},ph:UPL('Straighten legs','Squeeze quads'),
+  depth:'Start with knees bent past 90°, then straighten until your legs are fully locked out and your thighs are tight.',
+  cues:['Line your knees up with the machine’s pivot; the pad sits on the front of your lower shins.','Hold the side handles and keep your hips down on the seat.','Straighten fully and squeeze your thighs for a beat.','Lower slowly. Don’t let the stack touch down.'],
+  note:'Pick a weight where the last 2–3 reps are hard but still full range.'},
+ {id:'deadbug',name:'Dead bug',short:'Dead bug (abs)',load:'Bodyweight',mode:'lie',root:[0,.12,0],props:['mat'],cam:{yaw:70,pitch:22,y:.3,dist:2.9},sets:'3 × 8–10 each side',
+  A:{sf:90,sa:6,hf:90,kb:90},B:{sf:90,sa:6,sfR:172,hf:90,kb:90,hfL:10,kbL:4},
+  ph:[['Reach out slowly',3,0,1,1],['Hold, back flat',1,1,1],['Bring back',2,1,0],['Reset',1,0,0]],
+  depth:'Reach the arm and opposite leg out until they hover just above the floor, but only as far as your lower back stays pressed down.',
+  cues:['Lie on your back, arms straight up, knees bent 90° over your hips.','Press your lower back flat into the floor and keep it there.','Slowly lower one arm overhead and the opposite leg out straight.','Breathe out as you reach, come back, then switch sides.'],
+  note:'Why this one: it trains the abs to stop the lower back from arching, the job they do in squats and in daily life, with almost no strain on the spine. If the back lifts, shorten the reach.'},
+ {id:'pulldown',name:'Lat pulldown',short:'Lat pulldown',load:'Light stack',mode:'seat',root:[0,.5,0],hold:'pd',props:['pdm'],cam:{yaw:35,pitch:6,y:1.2,dist:3.9},
+  A:{lean:-6,hf:90,kb:90,sa:164,ez:10,sf:4},B:{lean:-14,hf:90,kb:90,sa:58,ez:115,sf:12},
+  ph:[['Pull to upper chest',2,0,1],['Squeeze',1,1,1],['Arms up slowly',3,1,0,1],['Full stretch',1,0,0]],
+  depth:'Let the bar rise until your arms are straight and you feel your back stretch, then pull it all the way to your upper chest.',
+  cues:['Thigh pad snug, hands a bit wider than shoulders.','Lean back slightly and lift your chest.','Pull your elbows down toward your back pockets.','Let the bar up slowly to straight arms every rep.'],
+  note:'If she has to swing her body to move the bar, the weight is too heavy.'},
+ {id:'bench',name:'Dumbbell bench press',short:'DB bench',load:'5–10 lb each',mode:'lie',root:[0,.56,.32],hold:'x',props:['bench'],cam:{yaw:125,pitch:24,y:.6,dist:3},
+  A:{sf:76,sy:62,ez:-88,hf:-15,kb:95},B:{sf:90,sy:6,ez:-4,hf:-15,kb:95},ph:UPL('Press up','Squeeze'),
+  depth:'Lower until the dumbbells are beside your chest and your elbows dip just below the bench, then press until your arms are straight.',
+  cues:['Lie flat, feet planted, shoulder blades pinched together.','Dumbbells beside your chest, elbows about 45–60° out from your body.','Press up and slightly in until arms are straight.','Lower for a slow 3-count to a full stretch.'],
+  note:'Sit with the dumbbells on your knees, then lie back with them, so you never lift them off the floor while lying down.'},
+ {id:'bcurl',name:'Barbell curl',short:'Barbell curl',load:'Light fixed bar',mode:'stand',hold:'bar',cam:{yaw:38,y:.95,dist:3},
+  A:{sa:8,ex:2,ha:5},B:{sa:8,sf:8,ex:148,ha:5},ph:UPL('Curl up','Squeeze'),
+  depth:'Start with arms completely straight and curl until the bar reaches your shoulders. Straighten fully at the bottom of every rep.',
+  cues:['Hands shoulder-width, palms up.','Elbows stay pinned to your sides.','Curl without leaning back or swinging.','Lower for a slow 3-count to straight arms.'],
+  note:'Most gyms have pre-loaded fixed barbells from about 10–20 lb. Start with the lightest.'},
+ {id:'lateral',name:'Lateral raise',short:'Lateral raise',load:'3–5 lb each',mode:'stand',hold:'z',cam:{yaw:18,y:1,dist:3.2},
+  A:{sa:8,sf:8,ex:15,ha:5},B:{sa:88,sf:8,ex:15,ha:5},
+  ph:[['Raise out to sides',2,0,1],['Hold at shoulder height',1,1,1],['Lower slowly',3,1,0,1],['Reset',1,0,0]],
+  depth:'Start with the dumbbells at your sides and raise until your arms are level with your shoulders. Lower all the way back down.',
+  cues:['Slight bend in the elbows; palms face down at the top.','Lead with your elbows, like pouring out two jugs.','Stop at shoulder height and don’t shrug.','Lower slowly. This one burns fast, so go light.'],
+  note:'3 lb is plenty to start. Heavier weights here mostly turn into swinging.'},
+ {id:'row',name:'Seated machine row',short:'Row',load:'Light stack',mode:'seat',root:[0,.5,-.05],hold:'grip',props:['rowm'],cam:{yaw:70,y:.85,dist:3.4},
+  A:{lean:10,hf:90,kb:90,sf:80,sa:6,ex:0},B:{lean:-2,hf:90,kb:90,sf:-32,sa:12,ex:112},
+  ph:[['Pull to ribs',2,0,1],['Squeeze shoulder blades',1,1,1],['Reach out slowly',3,1,0,1],['Full stretch',1,0,0]],
+  depth:'Reach until your arms are straight and you feel your upper back stretch, then pull until the handles touch your lower ribs.',
+  cues:['Sit tall, chest against the pad, feet planted.','Let the handles pull your shoulders forward at the reach.','Pull with your elbows, squeezing your shoulder blades together.','Let the weight back out slowly. Don’t let the stack touch down.'],
+  note:'Pick a weight where the last 2–3 reps are hard but still full range.'},
  {id:'fly',name:'Chest fly',short:'Chest fly',load:'5 lb each',mode:'lie',root:[0,.56,.32],hold:'z',props:['bench'],cam:{yaw:205,pitch:34,y:.55,dist:3},
   A:{sf:90,sy:2,ez:-14,hf:-15,kb:95},B:{sf:90,sy:86,ez:-24,hf:-15,kb:95},
   ph:[['Open arms slowly',3,0,1,1],['Feel the stretch',1,1,1],['Hug back up',2,1,0],['Squeeze',1,0,0]],
   depth:'Open until your elbows reach about bench level and you feel a stretch across your chest, then bring the weights all the way back together over your chest.',
   cues:['Lie on a flat bench, feet flat on the floor.','Weights over your chest, palms facing each other, a soft bend in the elbows.','Open wide in an arc, like hugging a big tree.','Keep the same soft elbow bend the whole way; don’t turn it into a press.','Squeeze your chest as the weights meet at the top.'],
   note:'On the pec-deck (fly machine) it’s the same hug motion, seated: let the handles go back until you feel the stretch.'},
- {id:'curl',name:'Dumbbell curl',short:'Curl',load:'5 lb each',mode:'stand',hold:'x',cam:{yaw:42,y:.95,dist:3},
-  A:{sa:6,ex:2,ha:5},B:{sa:6,sf:6,ex:148,ha:5},ph:UP.map(p=>p.slice()),
-  depth:'Start with arms completely straight and finish with the weights up at your shoulders. Straighten fully at the bottom of every rep.',
-  cues:['Stand tall, elbows pinned to your sides.','Curl up without swinging. Only the forearms move.','Squeeze at the top for a beat.','Lower for a slow 3-count until your arms are fully straight.'],
-  note:'If she has to lean back to lift it, the weight is too heavy.'},
- {id:'tri',name:'Overhead triceps extension',short:'Triceps',load:'Light dumbbell',mode:'stand',hold:'two',cam:{yaw:138,y:1.1,dist:3.5},
+ {id:'crunch',name:'Kneeling cable crunch',short:'Cable crunch (abs)',load:'Light stack',mode:'kneel',hold:'rope',props:['crm'],cam:{yaw:82,pitch:6,y:.8,dist:3.4},
+  A:{lean:12,spine:0,hf:-8,kb:92,sf:155,sa:-10,ex:128},B:{lean:18,spine:72,hf:-8,kb:92,sf:155,sa:-10,ex:128},
+  ph:[['Crunch down',2,0,1],['Squeeze abs',1,1,1],['Rise slowly',3,1,0,1],['Stretch tall',1,0,0]],
+  depth:'Start tall with your abs stretched, then curl your ribs down toward your hips until your elbows reach your thighs.',
+  cues:['Kneel facing a high cable, rope held beside your ears.','Hips stay still. The movement is your spine curling, not you bowing at the hips.','Pull your ribs toward your pelvis and breathe out hard at the bottom.','Uncurl slowly back to tall.'],
+  note:'Why this one: abs grow like any other muscle, from moving through a full range against resistance you can slowly increase. The cable lets her add weight over time, unlike endless bodyweight crunches.'},
+ {id:'tri',name:'Overhead triceps extension',short:'Triceps',load:'5 lb dumbbell',mode:'stand',hold:'two',cam:{yaw:138,y:1.1,dist:3.5},
   A:{sf:168,sa:-14,ex:4,ha:5},B:{sf:172,sa:-14,ex:150,ha:5},
   ph:[['Lower behind head',3,0,1,1],['Feel the stretch',1,1,1],['Press up straight',2,1,0],['Reset',1,0,0]],
   depth:'Lower until the dumbbell is deep behind your head and you feel the back of your arms stretch, then straighten your arms all the way.',
   cues:['Hold one dumbbell with both hands, cupping the top plate.','Press it overhead with your elbows close to your head, pointing forward.','Only the elbows bend. Upper arms stay still.','Keep your ribs down so your back doesn’t arch.'],
-  note:'Start with 5 lb, held in both hands. Doing it seated on a bench is fine.'},
- {id:'row',name:'Seated machine row',short:'Row',load:'Light stack',mode:'seat',root:[0,.5,-.05],hold:'z',props:['rowm'],alt:'pull',cam:{yaw:70,y:.85,dist:3.4},
-  A:{lean:10,hf:90,kb:90,sf:80,sa:6,ex:0},B:{lean:-2,hf:90,kb:90,sf:-32,sa:12,ex:112},
-  ph:[['Pull to ribs',2,0,1],['Squeeze shoulder blades',1,1,1],['Reach out slowly',3,1,0,1],['Full stretch',1,0,0]],
-  depth:'Reach until your arms are straight and you feel your upper back stretch, then pull until the handles touch your lower ribs.',
-  cues:['Sit tall, chest against the pad, feet planted.','Let the handles pull your shoulders forward at the reach.','Pull with your elbows, squeezing your shoulder blades together.','Let the weight back out slowly. Don’t let the stack touch down.'],
-  note:'Pick a weight where the last 2–3 reps are hard but still full range.'},
- {id:'pull',name:'Assisted pull-up',short:'Assisted pull-up',load:'Assist: heavy',mode:'hang',bar:2.25,hold:'x',props:['pullm'],cam:{yaw:38,pitch:6,y:1.45,dist:4},
-  A:{sa:166,ez:10,sf:4,hf:0,kb:92},B:{sa:62,ez:112,sf:10,hf:0,kb:92,lean:-8},
-  ph:[['Pull up',2,0,1],['Chin over bar',1,1,1],['Lower to full hang',3,1,0,1],['Dead hang',1,0,0]],
-  depth:'Lower all the way to straight arms at the bottom, then pull until your chin clears the bar.',
-  cues:['Kneel on the pad, hands just wider than shoulders, palms facing away.','Start from a full hang: arms straight, shoulders stretched.','Pull your elbows down toward your back pockets.','Lower for a slow 3-count all the way to straight arms.'],
-  note:'On this machine more weight means more help. Start heavy and drop the assist as she gets stronger.'},
- {id:'ham',name:'Seated hamstring curl',short:'Hamstring curl',load:'Light stack',mode:'seat',root:[0,.6,0],footRel:1,props:['hamm'],cam:{yaw:-62,pitch:2,y:.7,dist:3.2},
-  A:{lean:-12,hf:90,kb:2,sf:20,sa:14,ex:30},B:{lean:-12,hf:90,kb:112,sf:20,sa:14,ex:30},ph:UP.map(p=>p.slice()),
-  depth:'Start with legs completely straight, then curl your heels as far under the seat as you can.',
-  cues:['Line up your knees with the machine’s pivot point.','Ankle pad just above your heels, thigh pad snug.','Curl your heels down and back under the seat.','Return slowly until your legs are fully straight. Don’t let the stack slam.'],
-  note:'Pick a weight where the last 2–3 reps are hard but still full range.'}
+  note:'Doing it seated on a bench is fine.'}
 ];
-const MW={squat:[['quads','glutes'],['hams','abs','calves']],press:[['delts'],['triceps','back','abs']],fly:[['chest'],['delts']],curl:[['biceps'],['forearms']],
- tri:[['triceps'],['abs']],row:[['lats','back'],['biceps','delts']],pull:[['lats'],['biceps','back','forearms']],ham:[['hams'],['calves']]};
-EX.forEach(e=>{e.sets='2 × 10–15';[e.main,e.also]=MW[e.id]});
-const SLOTS=['squat','press','fly','curl','tri','row','ham'];
+const MW={bsquat:[['quads','glutes'],['hams','abs','calves']],bridge:[['glutes'],['hams','abs']],ham:[['hams'],['calves']],kick:[['glutes'],['hams','abs']],deadbug:[['abs'],[]],crunch:[['abs'],[]],legext:[['quads'],[]],
+ pulldown:[['lats'],['biceps','back','forearms']],bench:[['chest'],['triceps','delts']],bcurl:[['biceps'],['forearms']],lateral:[['delts'],['back']],
+ row:[['lats','back'],['biceps','delts']],fly:[['chest'],['delts']],tri:[['triceps'],['abs']]};
+const DAYS=[{id:'lower',name:'Lower day',sub:'5 moves + abs · 3 sets',list:['bsquat','bridge','ham','kick','legext','deadbug']},
+ {id:'upper',name:'Upper day',sub:'7 moves + abs · 2 sets',list:['pulldown','bench','bcurl','lateral','row','fly','tri','crunch']}];
+EX.forEach(e=>{const d=DAYS.find(d=>d.list.includes(e.id));e.day=d;e.sets=e.sets||(d.id==='lower'||e.id==='bcurl'?'3':'2')+' × 10–15';[e.main,e.also]=MW[e.id]});
 const byId=Object.fromEntries(EX.map(e=>[e.id,e]));
 const $=id=>document.getElementById(id);
 
@@ -257,19 +295,49 @@ const bp=at(box(.4,.6,.08,PAD),0,.92,-.28);bp.rotation.x=-.2;P.hamm.add(bp);
 const tp=at(cyl(.05,.05,.46,PAD),0,.74,.3);tp.rotation.z=Math.PI/2;P.hamm.add(tp);P.hamm.add(at(box(.05,.5,.05,GEAR),.27,.5,.3));
 const hs=stack(.75,-.15);P.hamm.add(hs);P.hamm.userData.mv=hs.userData.mv;
 const roller=cyl(.045,.045,.44,PAD);roller.rotation.z=Math.PI/2;roller.position.set(-.095,.03,-.07);legs[0].an.add(roller);
+const rollerF=cyl(.045,.045,.44,PAD);rollerF.rotation.z=Math.PI/2;rollerF.position.set(-.095,.07,.075);legs[0].an.add(rollerF);
+function mkLine(par){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(g,cableM);par.add(l);return l}
+function setLine(l,a,b){const pos=l.geometry.attributes.position;pos.setXYZ(0,a.x,a.y,a.z);pos.setXYZ(1,b.x,b.y,b.z);pos.needsUpdate=true}
+P.mat=new THREE.Group();P.mat.add(at(box(.62,.012,1.75,mat(0x6d4a52,.9)),0,.006,.02));
+P.kickm=new THREE.Group();const ks=stack(0,.95);P.kickm.add(ks);P.kickm.userData.mv=ks.userData.mv;
+const kh=cyl(.016,.016,.6,STEEL,10);kh.rotation.z=Math.PI/2;P.kickm.add(kh);P.kickm.add(at(cyl(.04,.04,.05,GEAR),-.1,.12,.82));
+const kcuff=at(cyl(.05,.05,.06,GEAR,14),0,-.02,0);legs[1].an.add(kcuff);const kline=mkLine(P.kickm);const KPUL=new THREE.Vector3(-.1,.12,.82);
+P.extm=new THREE.Group();P.extm.add(at(box(.42,.1,.42,PAD),0,.5,-.02));P.extm.add(at(box(.08,.45,.08,GEAR),0,.225,-.02));
+const bp2=at(box(.4,.6,.08,PAD),0,.92,-.26);bp2.rotation.x=-.1;P.extm.add(bp2);for(const x of [-.27,.27])P.extm.add(at(box(.05,.5,.05,GEAR),x,.5,.3));
+const es=stack(.75,-.15);P.extm.add(es);P.extm.userData.mv=es.userData.mv;
+P.pdm=new THREE.Group();P.pdm.add(at(box(.4,.08,.4,PAD),0,.42,-.02));P.pdm.add(at(box(.08,.38,.08,GEAR),0,.19,-.02));
+const tp2=at(cyl(.05,.05,.46,PAD),0,.71,.24);tp2.rotation.z=Math.PI/2;P.pdm.add(tp2);P.pdm.add(at(box(.06,.4,.06,GEAR),0,.5,.24));
+const pds=stack(0,.75);P.pdm.add(pds);P.pdm.userData.mv=pds.userData.mv;P.pdm.add(at(box(.08,.08,.75,GEAR),0,1.72,.4));P.pdm.add(at(box(.06,.6,.06,GEAR),0,2.0,.05));
+const PDPUL=new THREE.Vector3(0,2.3,.05);P.pdm.add(at(cyl(.045,.045,.05,GEAR),0,2.3,.05));const pdline=mkLine(P.pdm);
+const sqBar=new THREE.Group();{const b=cyl(.014,.014,1.75,STEEL,10);b.rotation.z=Math.PI/2;sqBar.add(b);for(const x of [-.7,.7]){const c=cyl(.026,.026,.3,STEEL,12);c.rotation.z=Math.PI/2;c.position.x=x;sqBar.add(c)}}
+sqBar.position.set(0,.5,-.13);torso.add(sqBar);
+function handBar(len,pl){const g=new THREE.Group(),b=cyl(.014,.014,len,STEEL,10);b.rotation.z=Math.PI/2;g.add(b);if(pl)for(const x of [-1,1]){const c=cyl(.07,.07,.04,GEAR,16);c.rotation.z=Math.PI/2;c.position.x=x*(len/2-.05);g.add(c)}scene.add(g);return g}
+const curlBar=handBar(.95,1),pdBar=handBar(1.15,0);
 Object.values(P).forEach(g=>{g.visible=false;scene.add(g)});
 
 /* pose */
 const v=new THREE.Vector3(),v2=new THREE.Vector3(),e1=new THREE.Vector3(),Y=new THREE.Vector3(0,1,0),q=new THREE.Quaternion();
+const anchor=new THREE.Group();anchor.position.set(0,.46,-.12);torso.add(anchor);
+const spine=new THREE.Group();spine.position.y=.22;
+for(const c of [...torso.children])if(c.position.y>=.25){c.position.y-=.22;spine.add(c)}torso.add(spine);
+P.crm=new THREE.Group();const cs=stack(0,.95);P.crm.add(cs);P.crm.userData.mv=cs.userData.mv;P.crm.add(at(box(.08,.08,.4,GEAR),0,2.05,.78));
+const CRPUL=new THREE.Vector3(0,2.0,.6);P.crm.add(at(cyl(.045,.045,.05,GEAR),0,2.0,.6));const crline=mkLine(P.crm);P.crm.visible=false;scene.add(P.crm);
+const T=new THREE.Vector3(),T2=new THREE.Vector3();
+function ik(l,target){T.copy(target);root.worldToLocal(T);T.sub(l.hp.position);
+  const a=.42,b=.41,L=Math.min(a+b-.002,Math.hypot(T.y,T.z)),phi=Math.atan2(T.z,-T.y),al=Math.acos((a*a+L*L-b*b)/(2*a*L)),kn=Math.PI-Math.acos((a*a+b*b-L*L)/(2*a*b));
+  l.hp.rotation.set(-(phi+al),0,0);l.kn.rotation.x=kn;l.an.rotation.x=-(root.rotation.x+l.hp.rotation.x+l.kn.rotation.x)}
 function apply(e,p,t){
-  root.rotation.set(e.mode==='lie'?-Math.PI/2:0,0,0);root.position.set(0,0,0);
-  torso.rotation.x=(p.lean||0)*D;
-  for(const a of arms){a.sh.rotation.set(-(p.sf||0)*D,(p.sy||0)*D*a.s,(p.sa||0)*D*a.s);a.el.rotation.set(-(p.ex||0)*D,0,(p.ez||0)*D*a.s)}
+  root.rotation.set(e.mode==='lie'?-Math.PI/2:0,0,0);spine.rotation.x=0;root.position.set(0,0,0);
+  torso.rotation.x=(p.lean||0)*D;spine.rotation.x=(p.spine||0)*D;
+  for(const a of arms){a.sh.rotation.set(-(a.s<0&&p.sfR!=null?p.sfR:(p.sf||0))*D,(p.sy||0)*D*a.s,(p.sa||0)*D*a.s);a.el.rotation.set(-(p.ex||0)*D,0,(p.ez||0)*D*a.s)}
   const kb=p.kb!=null?p.kb:(p.hf||0)+(p.s||0);
-  for(const l of legs){l.hp.rotation.set(-(p.hf||0)*D,0,(p.ha||0)*D*l.s);l.kn.rotation.x=kb*D;l.an.rotation.x=e.footRel?0:-(root.rotation.x+l.hp.rotation.x+l.kn.rotation.x)}
+  for(const l of legs){const R=l.s<0&&p.hfR!=null,Lf=l.s>0&&p.hfL!=null;l.hp.rotation.set(-(R?p.hfR:Lf?p.hfL:(p.hf||0))*D,0,(p.ha||0)*D*l.s);l.kn.rotation.x=(R?p.kbR:Lf?p.kbL:kb)*D;l.an.rotation.x=e.footRel?0:-(root.rotation.x+l.hp.rotation.x+l.kn.rotation.x)}
   root.updateMatrixWorld(true);
   if(e.mode==='stand'){legs[0].an.getWorldPosition(v);root.position.set(0,.068-v.y,-v.z)}
+  else if(e.mode==='kneel'){legs[0].kn.getWorldPosition(v);root.position.set(0,.055-v.y,-v.z)}
   else if(e.mode==='hang'){arms[0].hand.getWorldPosition(v);root.position.set(0,e.bar-.02-v.y,-v.z)}
+  else if(e.mode==='bridge'){const r=(p.r||0)*D;root.rotation.set(-Math.PI/2-r,0,0);torso.rotation.x=0;root.updateMatrixWorld(true);
+    anchor.getWorldPosition(v);root.position.set(0,.04-v.y,-.45-v.z);root.updateMatrixWorld(true);for(const l of legs)ik(l,T2.set(.12*l.s,.068,.42))}
   else root.position.fromArray(e.root);
   root.updateMatrixWorld(true);
   arms[0].hand.getWorldPosition(v);arms[1].hand.getWorldPosition(v2);
@@ -277,8 +345,12 @@ function apply(e,p,t){
   if(e.hold==='two'){arms[0].el.getWorldPosition(e1);const mid=v.clone().add(v2).multiplyScalar(.5),dir=mid.clone().sub(e1).normalize();
     twoDB.quaternion.setFromUnitVectors(Y,dir);twoDB.position.copy(mid).addScaledVector(dir,-.1)}
   const g=P[e.props&&e.props[0]];if(g&&g.userData.mv)g.userData.mv.position.y=t*.2;
-  if(e.id==='row'){[v,v2].forEach((h,i)=>{const pos=cables[i].geometry.attributes.position;pos.setXYZ(0,h.x,h.y,h.z);pos.setXYZ(1,i?-.08:.08,.84,1.0);pos.needsUpdate=true})}
-  if(e.id==='pull'){legs[0].kn.userData.end.getWorldPosition(v);kpad.position.set(0,v.y-.1,v.z)}
+  if(e.id==='row'){[v,v2].forEach((h,i)=>setLine(cables[i],h,T2.set(i?-.08:.08,.84,1)))}
+  const mid=v.clone().add(v2).multiplyScalar(.5);
+  if(e.hold==='bar')curlBar.position.copy(mid);
+  if(e.hold==='rope')setLine(crline,mid,CRPUL);
+  if(e.hold==='pd'){pdBar.position.copy(mid);setLine(pdline,mid,PDPUL)}
+  if(e.id==='kick'){kh.position.copy(mid);kcuff.getWorldPosition(e1);setLine(kline,e1,KPUL)}
 }
 function lerp(A,B,t){const o={};for(const k of new Set([...Object.keys(A),...Object.keys(B)])){const a=A[k]??B[k],b=B[k]??A[k];o[k]=a+(b-a)*t}return o}
 
@@ -294,38 +366,37 @@ stage.addEventListener('pointermove',ev=>{if(!drag)return;yawOff=drag.yo-(ev.cli
 const end=()=>drag=null;stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
 
 /* UI */
-const name=e=>e.id==='row'||e.id==='pull'?'Row or assisted pull-up':e.short;
-$('chips').innerHTML=SLOTS.map((id,i)=>`<button role="tab" data-i="${i}">${i+1} · ${name(byId[id])}</button>`).join('');
-$('plan').innerHTML=SLOTS.map((id,i)=>{const e=byId[id],alt=e.alt&&byId[e.alt];
-  return `<li data-i="${i}"><span class="n">${i+1}</span><b>${e.name}${alt?' <span class="m">or</span> '+alt.name:''}</b><span class="m">${e.sets} · ${e.load}${alt?' / '+alt.load:''}</span></li>`}).join('');
-let slot=0,t=0,rep=1,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,lastPh=-1,lastCnt=-1;
+let dayI=0,slot=0,t=0,rep=1,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,lastPh=-1,lastCnt=-1;
+$('days').innerHTML=DAYS.map((d,i)=>`<button data-d="${i}"><b>${d.name}</b><small>${d.sub}</small></button>`).join('');
+$('plan').innerHTML=DAYS.map(d=>`<div><h3>${d.name}</h3><ol class="plan">${d.list.map((id,i)=>{const e=byId[id];
+  return `<li data-id="${id}"><span class="n">${i+1}</span><b>${e.name}</b><span class="m">${e.sets} · ${e.load}</span></li>`}).join('')}</ol></div>`).join('');
 function select(id){
-  cur=byId[id];slot=SLOTS.indexOf(id);if(slot<0)slot=SLOTS.indexOf('row');
+  cur=byId[id];const d=cur.day;dayI=DAYS.indexOf(d);slot=d.list.indexOf(id);
   t=0;rep=1;lastPh=-1;yawOff=0;pitchOff=0;
-  document.querySelectorAll('#chips button').forEach((b,i)=>b.setAttribute('aria-pressed',i===slot));
+  document.querySelectorAll('#days button').forEach((b,i)=>b.setAttribute('aria-pressed',i===dayI));
+  $('chips').innerHTML=d.list.map((k,i)=>`<button data-id="${k}" aria-pressed="${i===slot}">${i+1} · ${byId[k].short}</button>`).join('');
+  {const c=$('chips'),b=c.children[slot];if(b)c.scrollLeft=b.offsetLeft-c.offsetLeft-16}
   Object.entries(P).forEach(([k,g])=>g.visible=(cur.props||[]).includes(k));
-  dbs.forEach(d=>{d.visible=cur.hold==='x'||cur.hold==='z';d.rotation.set(cur.hold==='z'?Math.PI/2:0,0,cur.hold==='x'?Math.PI/2:0)});
-  grips.forEach(g=>g.visible=cur.id==='row');if(cur.id==='row')dbs.forEach(d=>d.visible=false);
-  if(cur.id==='pull')dbs.forEach(d=>d.visible=false);
-  twoDB.visible=cur.hold==='two';kbell.visible=cur.hold==='kb';roller.visible=cur.id==='ham';ring.visible=cur.mode==='stand';
+  dbs.forEach(dd=>{dd.visible=cur.hold==='x'||cur.hold==='z';dd.rotation.set(cur.hold==='z'?Math.PI/2:0,0,cur.hold==='x'?Math.PI/2:0)});
+  grips.forEach(g=>g.visible=cur.hold==='grip');
+  twoDB.visible=cur.hold==='two';kbell.visible=false;sqBar.visible=cur.hold==='sq';curlBar.visible=cur.hold==='bar';pdBar.visible=cur.hold==='pd';
+  roller.visible=cur.id==='ham';rollerF.visible=cur.id==='legext';kcuff.visible=cur.id==='kick';ring.visible=cur.mode==='stand';
   $('tName').textContent=cur.name;$('tSub').textContent=`${cur.sets} · ${cur.load}`;
   $('cName').textContent=cur.name;$('cSets').textContent=cur.sets;$('cLoad').textContent=cur.load;
   for(const k in MUS)MUS[k].forEach(m=>{const a=cur.main.includes(k),b=cur.also.includes(k),f=a?1.3:b?1.15:1;m.material=a?PRIM:b?SEC:SKIN;m.scale.set(...m.userData.s.map(v=>v*f))});
-  $('cMus').innerHTML=`<div><i class="dot"></i><b>Main:</b> ${cur.main.map(k=>MN[k]).join(', ')}</div><div><i class="dot s"></i><b>Helping:</b> ${cur.also.map(k=>MN[k]).join(', ')}</div>`;
+  $('cMus').innerHTML=`<div><i class="dot"></i><b>Main:</b> ${cur.main.map(k=>MN[k]).join(', ')}</div>`+(cur.also.length?`<div><i class="dot s"></i><b>Helping:</b> ${cur.also.map(k=>MN[k]).join(', ')}</div>`:'');
   $('cDepth').innerHTML='<b>Full range:</b> '+cur.depth;$('cCues').innerHTML=cur.cues.map(c=>`<li>${c}</li>`).join('');$('cNote').textContent=cur.note;
-  const pair=cur.id==='row'||cur.id==='pull';
-  $('alt').innerHTML=pair?['row','pull'].map(k=>`<button data-alt="${k}" aria-pressed="${k===cur.id}">${byId[k].short}</button>`).join(''):'';
   const tot=cur.ph.reduce((s,p)=>s+p[1],0);
   $('bar').innerHTML=cur.ph.map(p=>`<div class="seg${p[4]?' ecc':''}" style="flex:${p[1]}"><i></i></div>`).join('');
   $('segl').innerHTML=cur.ph.map(p=>`<div style="flex:${p[1]}">${p[1]}s</div>`).join('');
   cur.tot=tot;camUpdate();
   try{history.replaceState(null,'','#'+cur.id)}catch(_){}
 }
-$('chips').onclick=ev=>{const b=ev.target.closest('button');if(b)select(SLOTS[+b.dataset.i])};
-$('alt').onclick=ev=>{const b=ev.target.closest('button');if(b)select(b.dataset.alt)};
-$('plan').onclick=ev=>{const li=ev.target.closest('li');if(li){select(SLOTS[+li.dataset.i]);stage.scrollIntoView({behavior:'smooth',block:'center'})}};
-$('prev').onclick=()=>select(SLOTS[(slot+SLOTS.length-1)%SLOTS.length]);
-$('next').onclick=()=>select(SLOTS[(slot+1)%SLOTS.length]);
+$('days').onclick=ev=>{const b=ev.target.closest('button');if(b)select(DAYS[+b.dataset.d].list[0])};
+$('chips').onclick=ev=>{const b=ev.target.closest('button');if(b)select(b.dataset.id)};
+$('plan').onclick=ev=>{const li=ev.target.closest('li');if(li){select(li.dataset.id);stage.scrollIntoView({behavior:'smooth',block:'center'})}};
+$('prev').onclick=()=>{const l=cur.day.list;select(l[(slot+l.length-1)%l.length])};
+$('next').onclick=()=>{const l=cur.day.list;select(l[(slot+1)%l.length])};
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',playing)};
 $('slow').onclick=()=>{speed=speed===1?.5:1;$('slow').setAttribute('aria-pressed',speed!==1)};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;yawOff=0;pitchOff=0;document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));camUpdate()});
@@ -346,7 +417,7 @@ function frame(now){
   ren.render(scene,cam);requestAnimationFrame(frame);
 }
 const start=(location.hash||'').slice(1);
-select(byId[start]?start:'squat');
+select(byId[start]?start:'bsquat');
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(byId[h]&&h!==cur.id)select(h)});
 window.seekRep=x=>{t=x};
 requestAnimationFrame(frame);
