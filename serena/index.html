@@ -218,7 +218,7 @@ const MW={bsquat:[['quads','glutes'],['hams','abs','calves']],bridge:[['glutes']
  row:[['lats','back'],['biceps','delts']],fly:[['chest'],['delts']],tri:[['triceps'],['abs']]};
 const DAYS=[{id:'lower',name:'Lower day',sub:'5 moves + abs · 3 sets',list:['bsquat','bridge','ham','kick','legext','deadbug']},
  {id:'upper',name:'Upper day',sub:'7 moves + abs · 2 sets',list:['pulldown','bench','bcurl','lateral','row','fly','tri','crunch']}];
-EX.forEach(e=>{const d=DAYS.find(d=>d.list.includes(e.id));e.day=d;e.sets=e.sets||(d.id==='lower'||e.id==='bcurl'?'3':'2')+' × 10–15';[e.main,e.also]=MW[e.id]});
+EX.forEach(e=>{const d=DAYS.find(d=>d.list.includes(e.id));e.day=d;e.sets=e.sets||(d.id==='lower'?'3':'2')+' × 10–15';[e.main,e.also]=MW[e.id]});
 const byId=Object.fromEntries(EX.map(e=>[e.id,e]));
 const $=id=>document.getElementById(id);
 
