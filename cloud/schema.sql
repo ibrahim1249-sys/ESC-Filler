@@ -1,4 +1,4 @@
--- ESC Filler cloud schema (Supabase / Postgres)
+-- Sedero cloud schema (Supabase / Postgres)
 -- Paste this whole file into Supabase: SQL Editor > New query > Run.
 -- Safe to run once on a new project.
 --

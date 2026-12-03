@@ -11,7 +11,7 @@ android {
     namespace = "ca.escfiller.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ca.escfiller.app"
+        applicationId "ca.sedero.app"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode (System.getenv("BUILD_NUMBER") ?: "1") as Integer
         versionName "2.1.0"

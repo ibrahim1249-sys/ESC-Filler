@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>ESC Filler</string>
+        <string>Sedero</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -49,13 +49,13 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>ESC Filler uses the camera to photograph erosion and sediment controls for your inspection reports.</string>
+	<string>Sedero uses the camera to photograph erosion and sediment controls for your inspection reports.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ESC Filler lets you pick existing photos of controls to add to an inspection.</string>
+	<string>Sedero lets you pick existing photos of controls to add to an inspection.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>ESC Filler can save inspection photos to your library if you choose to.</string>
+	<string>Sedero can save inspection photos to your library if you choose to.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>ESC Filler uses your location only when you tap "Use my location" to set a site's position for weather and rainfall.</string>
+	<string>Sedero uses your location only when you tap "Use my location" to set a site's position for weather and rainfall.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

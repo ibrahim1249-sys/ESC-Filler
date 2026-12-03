@@ -1,6 +1,6 @@
 {
-  "appId": "ca.escfiller.app",
-  "appName": "ESC Filler",
+  "appId": "ca.sedero.app",
+  "appName": "Sedero",
   "webDir": "www",
   "backgroundColor": "#4F8A12",
   "ios": { "contentInset": "never", "backgroundColor": "#4F8A12" },

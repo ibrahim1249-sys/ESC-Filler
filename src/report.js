@@ -1,11 +1,11 @@
-/* ESC Filler v2: builds the Word report from scratch and the Excel log. Runs in browser and node. */
+/* Sedero v2: builds the Word report from scratch and the Excel log. Runs in browser and node. */
 (function (root) {
   const P = (typeof module !== 'undefined' && module.exports) ? require('./packs.js') : root.ESCPacks;
 
   const PAGE_W = 15840, PAGE_H = 12240, MARGIN = 720;      // US Letter landscape, 0.5" margins
   const TEXT_W = PAGE_W - 2 * MARGIN;                      // 14400 twips
   const EMU_PER_TWIP = 635;
-  const APP_NAME = 'ESC Filler';
+  const APP_NAME = 'Sedero';
   const DEFAULT_COLOR = '4F8A12', GREY = 'F2F2F2', RED = 'FBE3D3';
   let TEAL = DEFAULT_COLOR, SHADE = 'E3EFD2';
   // light tint of a hex colour for table header rows

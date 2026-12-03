@@ -1,4 +1,4 @@
-/* ESC Filler v2 app */
+/* Sedero v2 app */
 const APP_VERSION = "2.3.0";
 const DEFAULT_SCRIPT_URL = "";
 const PHOTO_LONG_SIDE = 1280, PHOTO_QUALITY = 0.72;
@@ -258,7 +258,7 @@ $('loadV1').onclick = async () => {
 $('exportSetup').onclick = () => {
   collectSetup();
   const data = { kind: 'esc-filler-setup', version: 2, company: settings.company, sites: settings.sites, scriptUrl: settings.scriptUrl };
-  downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'ESC_Filler_setup.json');
+  downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'Sedero_setup.json');
 };
 $('importSetup').onclick = () => { $('importInput').value = ''; $('importInput').click(); };
 $('importInput').onchange = async e => {
@@ -279,7 +279,7 @@ $('importInput').onchange = async e => {
       for (const p of data.photos || []) await DB.putPhoto({ id: p.id, w: p.w, h: p.h, at: p.at, bytes: b64ToBytes(p.b64).buffer });
       await saveSettings(); await saveTrip(); await saveLog(); await saveHistory(); await saveWater(); await saveLast();
       busy(false); toast('Backup restored'); boot();
-    } else throw new Error('Not an ESC Filler file.');
+    } else throw new Error('Not an Sedero file.');
   } catch (err) { busy(false); toast('Import failed: ' + err.message, 5000); }
 };
 $('backupAll').onclick = async () => {
@@ -287,7 +287,7 @@ $('backupAll').onclick = async () => {
   const photos = (await DB.allPhotos()).map(p => ({ id: p.id, w: p.w, h: p.h, at: p.at, b64: bytesToB64(new Uint8Array(p.bytes)) }));
   const data = { kind: 'esc-filler-backup', version: 2, at: new Date().toISOString(), settings, trip, log, history, waterLog, lastControls, photos };
   busy(false);
-  downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), `ESC_Filler_backup_${todayISO()}.json`);
+  downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), `Sedero_backup_${todayISO()}.json`);
   settings.lastBackup = Date.now(); saveSettings();
 };
 /* ---------- native (App Store / Play) build helpers ---------- */
@@ -1159,8 +1159,8 @@ async function renderAccount() {
 const APP_LINK = 'https://ibrahim1249-sys.github.io/ESC-Filler/v2/';
 function sendInviteEmail(email) {
   const c = Cloud.company;
-  const body = `Hi,\n\nI've added you to ${c.name} on ESC Filler, the app we use for erosion and sediment control inspections.\n\n1. Open ${APP_LINK} on your phone (or install ESC Filler from the app store).\n2. Go to Setup > Team and cloud sync and sign in with this email address: ${email}\n3. Tap Join.\n\nYou'll then see our sites and open deficiencies.\n\n${settings.inspector.name || ''}`;
-  location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Join ' + c.name + ' on ESC Filler')}&body=${encodeURIComponent(body)}`;
+  const body = `Hi,\n\nI've added you to ${c.name} on Sedero, the app we use for erosion and sediment control inspections.\n\n1. Open ${APP_LINK} on your phone (or install Sedero from the app store).\n2. Go to Setup > Team and cloud sync and sign in with this email address: ${email}\n3. Tap Join.\n\nYou'll then see our sites and open deficiencies.\n\n${settings.inspector.name || ''}`;
+  location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Join ' + c.name + ' on Sedero')}&body=${encodeURIComponent(body)}`;
 }
 function wireAccount() {
   if (!$('acctBack')) return;

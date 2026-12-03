@@ -1,4 +1,4 @@
-/* ESC Filler service worker: keeps the app working with no signal. */
+/* Sedero service worker: keeps the app working with no signal. */
 const CACHE = 'esc-filler-v2-2.3.0';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e => {

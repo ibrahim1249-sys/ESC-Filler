@@ -1,4 +1,4 @@
-# ESC Filler: one-time setup
+# Sedero: one-time setup
 
 Do these in order. Each step says what to send back to Claude.
 
@@ -36,7 +36,7 @@ Do these in order. Each step says what to send back to Claude.
 ## 3. Codemagic (builds the iPhone app on a Mac in the cloud)
 
 1. codemagic.io → **Add your first app** → **GitHub** → pick **ESC-Filler** → project type **Capacitor / Ionic** (or "Other"). It finds `codemagic.yaml` automatically.
-2. Personal Account → **Settings** (Integrations) → **Developer Portal** → **Connect** → name it exactly `ESC Filler ASC` → upload the .p8 file and enter the Key ID and Issuer ID.
+2. Personal Account → **Settings** (Integrations) → **Developer Portal** → **Connect** → name it exactly `Sedero ASC` → upload the .p8 file and enter the Key ID and Issuer ID.
 3. Tell Claude when it's done. Claude sets the bundle ID and Apple ID in `codemagic.yaml` and starts the first build. The build lands in **TestFlight**. Install the free TestFlight app on your iPhone to try it.
 
 ## 4. Google Play (Android), $25 USD once

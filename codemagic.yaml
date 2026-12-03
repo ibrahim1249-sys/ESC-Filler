@@ -1,20 +1,20 @@
-# Codemagic builds for the ESC Filler store apps.
+# Codemagic builds for the Sedero store apps.
 # Lives at the repo root. Codemagic reads it after you connect the GitHub repo.
 # Before the first iOS build, in Codemagic: Team/Personal settings > Integrations >
-# Developer Portal, add an App Store Connect API key and name it "ESC Filler ASC".
+# Developer Portal, add an App Store Connect API key and name it "Sedero ASC".
 workflows:
   ios-testflight:
     name: iOS build to TestFlight
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: ESC Filler ASC
+      app_store_connect: Sedero ASC
     environment:
       node: 24
       xcode: latest
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: ca.escfiller.app
+        bundle_identifier: ca.sedero.app
       vars:
         APP_STORE_APPLE_ID: 0   # replace with the app's Apple ID number from App Store Connect
     triggering:

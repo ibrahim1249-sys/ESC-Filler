@@ -1,5 +1,5 @@
-// ESC Filler email sender, version 2.
-// Works with ESC Filler v1 and v2. New in v2: CC, optional PDF copies, optional filing in Google Drive.
+// Sedero email sender, version 2.
+// Works with Sedero v1 and v2. New in v2: CC, optional PDF copies, optional filing in Google Drive.
 //
 // Setup (about 2 minutes):
 // 1. Open your existing project at https://script.google.com (or create a new one).
@@ -14,7 +14,7 @@
 var ALLOWED_DOMAINS = [];   // e.g. ['yourcompany.com', 'gmail.com']
 
 // Top folder in Google Drive for filed reports (used only when the app asks for filing).
-var DRIVE_FOLDER_NAME = 'ESC Filler Reports';
+var DRIVE_FOLDER_NAME = 'Sedero Reports';
 
 var MAX_ATTACH_BYTES = 24 * 1024 * 1024; // Gmail's limit is 25 MB
 
@@ -41,7 +41,7 @@ function doPost(e) {
       });
     }
 
-    // Optional filing in Google Drive: ESC Filler Reports / <site folder> / files
+    // Optional filing in Google Drive: Sedero Reports / <site folder> / files
     var filedLinks = [];
     if (opts.drive) {
       try {
@@ -58,7 +58,7 @@ function doPost(e) {
     if (total > MAX_ATTACH_BYTES) throw new Error('Attachments are ' + Math.round(total / 1048576) + ' MB; email allows about 24 MB. Send fewer sites at a time.');
 
     var body = (data.body || '') + (notes.length ? '\n\nNotes:\n- ' + notes.join('\n- ') : '') + (filedLinks.length ? '\n\nFiled in Google Drive:\n' + filedLinks.join('\n') : '');
-    var msg = { to: recipients.join(','), subject: data.subject || 'ESC Inspection Reports', body: body, attachments: blobs, name: 'ESC Filler' };
+    var msg = { to: recipients.join(','), subject: data.subject || 'ESC Inspection Reports', body: body, attachments: blobs, name: 'Sedero' };
     if (cc.length) msg.cc = cc.join(',');
     MailApp.sendEmail(msg);
     return json({ ok: true, notes: notes, filed: filedLinks.length });
@@ -68,7 +68,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, version: 2, message: 'ESC Filler email sender v2 is running.' });
+  return json({ ok: true, version: 2, message: 'Sedero email sender v2 is running.' });
 }
 
 function splitList(v) { return String(v || '').split(/[,;]\s*/).map(function (s) { return s.trim(); }).filter(String); }

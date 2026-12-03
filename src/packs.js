@@ -1,4 +1,4 @@
-/* ESC Filler v2: rule packs, control checklists and default wording.
+/* Sedero v2: rule packs, control checklists and default wording.
    All wording is our own. Municipal values come from the published documents listed in each pack's sources. */
 (function (root) {
 

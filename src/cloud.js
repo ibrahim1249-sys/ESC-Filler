@@ -1,4 +1,4 @@
-/* ESC Filler cloud: optional sign-in, company team, and offline-first sync.
+/* Sedero cloud: optional sign-in, company team, and offline-first sync.
    Off unless CLOUD_CONFIG has a Supabase URL and public (anon) key.
    Data model: every piece of app data is a "record" {kind, id, data} owned by a company.
    The phone keeps working offline; changes are pushed and pulled whenever there is signal. */
