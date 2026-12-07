@@ -156,12 +156,12 @@ const EX=[
   depth:'Start with knees bent past 90°, then straighten until your legs are fully locked out and your thighs are tight.',
   cues:['Line your knees up with the machine’s pivot; the pad sits on the front of your lower shins.','Hold the side handles and keep your hips down on the seat.','Straighten fully and squeeze your thighs for a beat.','Lower slowly. Don’t let the stack touch down.'],
   note:'Pick a weight where the last 2–3 reps are hard but still full range.'},
- {id:'vup',name:'V-up',short:'V-ups (abs)',load:'Bodyweight',mode:'lie',root:[0,.12,0],footRel:1,props:['mat'],sets:'3 × 8–12',cam:{yaw:78,pitch:14,y:.4,dist:3.7},
-  A:{lean:0,spine:0,sf:170,sa:6,hf:5,kb:0},B:{lean:58,spine:16,sf:140,sa:6,hf:66,kb:0},
-  ph:[['V up',2,0,1],['Balance & squeeze',1,1,1],['Lower slowly',3,1,0,1],['Reset',1,0,0]],
-  depth:'Reach until your hands meet your shins or toes at the top, then lower all the way back out until you’re long and nearly flat.',
-  cues:['Lie flat, arms overhead, legs straight and together.','Lift your arms, shoulders and legs at the same time and reach for your toes.','Balance on your tailbone at the top and squeeze your abs.','Lower slowly as one piece. Press your lower back into the floor.'],
-  note:'If she can’t get 8 clean reps, bend the knees on the way up (tuck-ups), or lift one leg at a time. Build to the full version.'},
+ {id:'vup',name:'Seated in & outs',short:'In & outs (abs)',load:'Bodyweight',mode:'floor',root:[0,.13,0],footRel:1,ikf:'world',props:['mat'],sets:'3 × 10–15',cam:{yaw:80,pitch:10,y:.35,dist:3},
+  A:{rt:40,spine:0,hf:74,kb:4,hx:.22,hy:.03,hz:-.32,px:.3,py:0,pz:-1},B:{rt:26,spine:18,hf:132,kb:128,hx:.22,hy:.03,hz:-.32,px:.3,py:0,pz:-1},
+  ph:[['Tuck knees in',2,0,1],['Squeeze',1,1,1],['Push legs out slowly',3,1,0,1],['Hover',1,0,0]],
+  depth:'Push your legs out until they’re nearly straight and hovering just off the floor, then pull your knees all the way in to your chest.',
+  cues:['Sit on the floor, hands behind your hips, and lean back a little.','Lift your feet and keep them off the floor for the whole set.','Pull your knees to your chest as you sit up slightly. Breathe out.','Push your legs out long as you lean back, slowly, without letting your lower back sag.'],
+  note:'Easier: tap the heels down between reps. Harder: do them sitting on the end of a bench, or with hands off the floor.'},
  {id:'bench',name:'Dumbbell bench press',short:'DB bench',load:'5–10 lb each',mode:'lie',root:[0,.56,.32],hold:'xw',ikf:'root',props:['bench'],cam:{yaw:125,pitch:24,y:.6,dist:3},
   A:{hx:.31,hy:.40,hz:.13,px:1,py:0,pz:-1,hf:-15,kb:95},B:{hx:.13,hy:.47,hz:.56,px:1,py:0,pz:-1,hf:-15,kb:95},ph:UPL('Press up','Squeeze'),
   depth:'Lower until the dumbbells are beside your chest and your elbows dip just below the bench, then press until your arms are straight.',
@@ -196,7 +196,7 @@ const MW={vup:[['abs'],[]],vup2:[['abs'],[]],bsquat:[['quads','glutes'],['hams',
  row:[['lats','back'],['biceps','delts']],fly:[['chest'],['delts']],tri:[['triceps'],['abs']]};
 const DAYS=[{id:'lower',name:'Lower day',sub:'3 moves + abs · 3 sets',list:['bsquat','bridge','ham','vup']},
  {id:'upper',name:'Upper day',sub:'4 moves + abs · 2 sets',list:['bench','bcurl','lateral','row','tri','vup2']}];
-EX.push({...EX.find(e=>e.id==='vup'),id:'vup2',sets:'2 × 8–12'});
+EX.push({...EX.find(e=>e.id==='vup'),id:'vup2',sets:'2 × 10–15'});
 const PAIR={ham:'legext',legext:'ham'};
 EX.forEach(e=>{const d=DAYS.find(d=>d.list.includes(e.id)||d.list.includes(PAIR[e.id]));e.day=d;e.sets=e.sets||(d.id==='lower'?'3':'2')+' × 10–15';[e.main,e.also]=MW[e.id]});
 const byId=Object.fromEntries(EX.map(e=>[e.id,e]));
@@ -319,7 +319,7 @@ function armIK(a,frame,h,pole){
   a.sh.getWorldQuaternion(qi).invert();a.el.quaternion.setFromUnitVectors(NY,Sw.clone().addScaledVector(U,d).sub(Ew).normalize().applyQuaternion(qi));
 }
 function apply(e,p,t){
-  root.rotation.set(e.mode==='lie'?-Math.PI/2:0,0,0);spine.rotation.x=0;root.position.set(0,0,0);
+  root.rotation.set(e.mode==='lie'?-Math.PI/2:e.mode==='floor'?-(p.rt||0)*D:0,0,0);spine.rotation.x=0;root.position.set(0,0,0);
   torso.rotation.x=(p.lean||0)*D;spine.rotation.x=(p.spine||0)*D;
   for(const a of arms){a.sh.rotation.set(-(a.s<0&&p.sfR!=null?p.sfR:a.s>0&&p.sfL!=null?p.sfL:(p.sf||0))*D,(p.sy||0)*D*a.s,(p.sa||0)*D*a.s);a.el.rotation.set(-(p.ex||0)*D,0,(p.ez||0)*D*a.s)}
   const kb=p.kb!=null?p.kb:(p.hf||0)+(p.s||0);
@@ -332,7 +332,7 @@ function apply(e,p,t){
     anchor.getWorldPosition(v);root.position.set(0,.04-v.y,-.45-v.z);root.updateMatrixWorld(true);for(const l of legs)ik(l,T2.set(.12*l.s,.068,.42))}
   else root.position.fromArray(e.root);
   root.updateMatrixWorld(true);
-  if(p.hx!=null){const f=e.ikf==='spine'?spine:root;for(const a of arms)armIK(a,f,[p.hx,p.hy,p.hz],[p.px,p.py,p.pz]);root.updateMatrixWorld(true)}
+  if(p.hx!=null){const f=e.ikf==='spine'?spine:e.ikf==='world'?scene:root;for(const a of arms)armIK(a,f,[p.hx,p.hy,p.hz],[p.px,p.py,p.pz]);root.updateMatrixWorld(true)}
   arms[0].hand.getWorldPosition(v);arms[1].hand.getWorldPosition(v2);
   if(e.hold==='kb'){kbell.position.copy(v).add(v2).multiplyScalar(.5);torso.getWorldQuaternion(kbell.quaternion)}
   if(e.hold==='two'){arms[0].el.getWorldPosition(e1);const mid=v.clone().add(v2).multiplyScalar(.5),dir=mid.clone().sub(e1).normalize();
